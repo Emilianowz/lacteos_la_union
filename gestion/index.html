@@ -1085,9 +1085,7 @@
         ["Dirección",order.delivery_address || "No especificada"],
         ["Forma de pago",order.payment_method || "No especificada"],
         ["Origen",order.source==="web"?"Página web":"App de gestión"],
-        ["Fecha",date(order.created_at)],["Subtotal",money(order.subtotal)],
-        ...(Number(order.discount_amount)>0?[[`Descuento comercio (${Number(order.discount_percent)||5}%)`,"-"+money(order.discount_amount)]]:[]),
-        ["Costo de envío",money(order.delivery_fee)],["Total",money(order.total)]
+        ["Fecha",date(order.created_at)]
       ];
       fields.forEach(([label,value]) => {
         const line=document.createElement("div"); line.className="detail-line";
@@ -1129,6 +1127,20 @@
           content.append(line);
         });
       }
+      const totals=document.createElement("div");
+      totals.style.cssText="margin-top:18px;padding-top:12px;border-top:2px solid var(--border,#ccc)";
+      const addTotal=(label,value,bold=false)=>{
+        const row=document.createElement("div");
+        row.style.cssText="display:flex;justify-content:space-between;gap:12px;margin:6px 0;"+(bold?"font-size:1.12em;font-weight:800;":"");
+        const name=document.createElement("span");name.textContent=label;
+        const amount=document.createElement("strong");amount.textContent=value;
+        row.append(name,amount);totals.append(row);
+      };
+      addTotal("Subtotal",money(order.subtotal));
+      if(Number(order.discount_amount)>0) addTotal("Descuento comercio ("+(Number(order.discount_percent)||5)+"%)","-"+money(order.discount_amount));
+      if(Number(order.delivery_fee)>0) addTotal("Costo de envío",money(order.delivery_fee));
+      addTotal("TOTAL DEL PEDIDO",money(order.total),true);
+      content.append(totals);
     }
     function escapeTicketHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
