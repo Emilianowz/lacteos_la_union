@@ -155,6 +155,8 @@
         <section id="manualOrderPanel" class="manual-order hidden">
           <h3 id="manualOrderTitle">Nuevo pedido manual</h3>
           <form id="manualOrderForm">
+            <label for="manualCustomerSearch">Buscar cliente existente</label>
+            <input id="manualCustomerSearch" type="search" placeholder="Nombre, teléfono o parte del nombre" autocomplete="off">
             <label for="manualCustomerSelect">Cliente existente</label>
             <select id="manualCustomerSelect"><option value="">Seleccioná un cliente…</option></select>
             <div class="form-actions" style="margin-top:8px"><button id="manualNewCustomerButton" class="secondary" type="button">+ Registrar cliente nuevo</button></div>
@@ -717,16 +719,40 @@
       renderCustomers();
       $("statusMessage").className="message hidden";
     }
-    function fillManualOrderOptions() {
-      const customerSelect=$("manualCustomerSelect"), productSelect=$("manualProductSelect");
-      const selectedCustomer=customerSelect.value, selectedProduct=productSelect.value;
+    function normalizeManualCustomerSearch(value) {
+      return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-AR").trim();
+    }
+    function renderManualCustomerOptions() {
+      const customerSelect=$("manualCustomerSelect");
+      const selectedCustomer=customerSelect.value;
+      const query=normalizeManualCustomerSearch($("manualCustomerSearch").value);
+      let matches=customersCache.filter(c=>{
+        const searchable=[c.name,c.phone,c.email,c.address,c.customer_type].join(" ");
+        return normalizeManualCustomerSearch(searchable).includes(query);
+      });
+      const selected=customersCache.find(c=>c.id===selectedCustomer);
+      if(selected && !matches.some(c=>c.id===selected.id)) matches=[selected,...matches];
       customerSelect.innerHTML='<option value="">Seleccioná un cliente…</option>';
-      customersCache.forEach(c=>{
+      matches.forEach(c=>{
         const opt=document.createElement("option");opt.value=c.id;
-        opt.textContent=c.name+" · "+(c.customer_type==="comercio"?"Comercio":"Particular")+" · "+c.phone;
+        opt.textContent=c.name+" · "+(c.customer_type==="comercio"?"Comercio":"Particular")+" · "+(c.phone||"Sin teléfono");
         customerSelect.append(opt);
       });
+      if(editingGuestCustomer && selectedCustomer==="__guest_order__") {
+        const guestOption=document.createElement("option");guestOption.value="__guest_order__";
+        guestOption.textContent=editingGuestCustomer.name+" · Particular · "+editingGuestCustomer.phone+" (sin registrar)";
+        customerSelect.append(guestOption);
+      }
       customerSelect.value=selectedCustomer;
+      if(!matches.length && !editingGuestCustomer) {
+        const empty=document.createElement("option");empty.disabled=true;empty.textContent="No se encontraron clientes.";
+        customerSelect.append(empty);
+      }
+    }
+    function fillManualOrderOptions() {
+      const productSelect=$("manualProductSelect");
+      renderManualCustomerOptions();
+      const selectedProduct=productSelect.value;
       productSelect.innerHTML='<option value="">Seleccioná un producto…</option>';
       productsCache.filter(p=>p.active).forEach(p=>{
         const opt=document.createElement("option");opt.value=p.id;opt.textContent=p.name;
@@ -1429,9 +1455,11 @@
       $("manualNewCustomerPanel").classList.toggle("hidden");
       const isNew=!$("manualNewCustomerPanel").classList.contains("hidden");
       $("manualCustomerSelect").disabled=isNew;
-      if(isNew){$("manualCustomerSelect").value="";$("manualDeliveryType").disabled=false;$("manualDeliveryType").value="envio";}
+      $("manualCustomerSearch").disabled=isNew;
+      if(isNew){$("manualCustomerSelect").value="";$("manualCustomerSearch").value="";renderManualCustomerOptions();$("manualDeliveryType").disabled=false;$("manualDeliveryType").value="envio";}
       updateManualTotals();
     });
+    $("manualCustomerSearch").addEventListener("input",renderManualCustomerOptions);
     $("manualCustomerSelect").addEventListener("change",updateManualCustomerFields);
     $("manualSaveCustomerType").addEventListener("click",async()=>{
       const customer=selectedManualCustomer();if(!customer)return;
