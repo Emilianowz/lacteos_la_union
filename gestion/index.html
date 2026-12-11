@@ -156,7 +156,7 @@
           <h3 id="manualOrderTitle">Nuevo pedido manual</h3>
           <form id="manualOrderForm">
             <label for="manualCustomerSearch">Buscar cliente existente</label>
-            <input id="manualCustomerSearch" type="search" placeholder="Nombre, teléfono o parte del nombre" autocomplete="off">
+            <input id="manualCustomerSearch" type="search" placeholder="Escribí el nombre del cliente" autocomplete="off">
             <label for="manualCustomerSelect">Cliente existente</label>
             <select id="manualCustomerSelect"><option value="">Seleccioná un cliente…</option></select>
             <div class="form-actions" style="margin-top:8px"><button id="manualNewCustomerButton" class="secondary" type="button">+ Registrar cliente nuevo</button></div>
@@ -244,8 +244,13 @@
       </section>
       <section id="customersTab" class="panel hidden">
         <div class="row"><div><h2>Clientes</h2><p class="sub" style="margin:4px 0 0">Consultá y actualizá los datos de tus clientes.</p></div></div>
-        <label for="customerSearch">Buscar cliente</label><input id="customerSearch" type="search" placeholder="Nombre, teléfono o domicilio">
-        <div id="customersList" class="list"></div>
+        <div id="customersList" class="list">
+          <div>
+            <label for="customerSearch">Buscar por nombre</label>
+            <input id="customerSearch" type="search" placeholder="Escribí el nombre del cliente" autocomplete="off">
+          </div>
+          <div id="customersListItems" class="list"></div>
+        </div>
         <section id="customerEditPanel" class="order-detail hidden">
           <div class="row"><h3 id="customerEditTitle">Editar cliente</h3><button id="cancelCustomerEdit" class="secondary edit-button" type="button">Cancelar</button></div>
           <form id="customerEditForm">
@@ -645,9 +650,9 @@
     $("productSearch").addEventListener("input", renderProducts);
     let editingCustomerId=null;
     function renderCustomers() {
-      const target=$("customersList");target.innerHTML="";
-      const q=$("customerSearch").value.trim().toLocaleLowerCase("es-AR");
-      const rows=customersCache.filter(c=>[c.name,c.phone,c.email,c.address].join(" ").toLocaleLowerCase("es-AR").includes(q));
+      const target=$("customersListItems");target.innerHTML="";
+      const q=normalizeManualCustomerSearch($("customerSearch").value);
+      const rows=customersCache.filter(c=>normalizeManualCustomerSearch(c.name).includes(q));
       if(!rows.length){target.innerHTML='<p class="muted">No se encontraron clientes.</p>';return;}
       rows.forEach(c=>{
         const el=document.createElement("div");el.className="item";
@@ -726,10 +731,7 @@
       const customerSelect=$("manualCustomerSelect");
       const selectedCustomer=customerSelect.value;
       const query=normalizeManualCustomerSearch($("manualCustomerSearch").value);
-      let matches=customersCache.filter(c=>{
-        const searchable=[c.name,c.phone,c.email,c.address,c.customer_type].join(" ");
-        return normalizeManualCustomerSearch(searchable).includes(query);
-      });
+      let matches=customersCache.filter(c=>normalizeManualCustomerSearch(c.name).includes(query));
       const selected=customersCache.find(c=>c.id===selectedCustomer);
       if(selected && !matches.some(c=>c.id===selected.id)) matches=[selected,...matches];
       customerSelect.innerHTML='<option value="">Seleccioná un cliente…</option>';
