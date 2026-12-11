@@ -58,8 +58,14 @@
     .manual-order h3{font-size:16px;margin:0 0 10px}
     .manual-order select,.manual-order input,.manual-order textarea{width:100%;padding:12px;border:1px solid #cbd6e0;border-radius:10px;background:#fff;font:inherit;font-size:15px}
     .manual-order textarea{min-height:72px}
-    .customer-search-box{margin-top:10px;padding:10px 12px;background:#f3f7fa;border:1px solid #dce5ec;border-radius:11px}
-    .customer-search-box label{margin:0 0 6px}
+    .customer-search-box{position:relative;margin-top:0}
+    .customer-search-box input{width:100%}
+    .customer-suggestions{position:relative;margin-top:4px;max-height:220px;overflow-y:auto;border:1px solid #dce5ec;border-radius:9px;background:#fff;box-shadow:0 5px 14px rgba(20,40,60,.10);z-index:5}
+    .customer-suggestion{display:block;width:100%;padding:11px 12px;border:0;border-bottom:1px solid #edf1f4;border-radius:0;background:#fff;color:#24384a;text-align:left;font:inherit;cursor:pointer}
+    .customer-suggestion:last-child{border-bottom:0}
+    .customer-suggestion:hover,.customer-suggestion:focus{background:#eef5fa;outline:none}
+    .customer-suggestion small{display:block;margin-top:2px;color:#718096;font-size:12px}
+    .customer-suggestions-empty{padding:11px 12px;color:#718096;font-size:13px}
     .manual-row{display:grid;grid-template-columns:1fr;gap:0 12px}
     .manual-cart-item{padding:10px 0;border-bottom:1px solid #e2e9ef;display:flex;justify-content:space-between;gap:10px;font-size:13px}
     .manual-cart-item small{display:block;color:#657789;margin-top:3px}
@@ -157,12 +163,12 @@
         <section id="manualOrderPanel" class="manual-order hidden">
           <h3 id="manualOrderTitle">Nuevo pedido manual</h3>
           <form id="manualOrderForm">
-            <label for="manualCustomerSelect">Cliente existente</label>
-            <select id="manualCustomerSelect"><option value="">Seleccioná un cliente…</option></select>
+            <label for="manualCustomerSearch">Cliente existente</label>
             <div class="customer-search-box">
-              <label for="manualCustomerSearch">Buscar en la lista de clientes</label>
-              <input id="manualCustomerSearch" type="search" placeholder="Escribí el nombre del cliente" autocomplete="off">
+              <input id="manualCustomerSearch" type="search" placeholder="Escribí el nombre del cliente" autocomplete="off" aria-autocomplete="list" aria-controls="manualCustomerSuggestions">
+              <div id="manualCustomerSuggestions" class="customer-suggestions hidden" role="listbox"></div>
             </div>
+            <select id="manualCustomerSelect" class="hidden" aria-hidden="true" tabindex="-1"><option value="">Seleccioná un cliente…</option></select>
             <div class="form-actions" style="margin-top:8px"><button id="manualNewCustomerButton" class="secondary" type="button">+ Registrar cliente nuevo</button></div>
             <div id="manualNewCustomerPanel" class="hidden">
               <div class="manual-row">
@@ -730,15 +736,14 @@
     }
     function renderManualCustomerOptions() {
       const customerSelect=$("manualCustomerSelect");
+      const suggestions=$("manualCustomerSuggestions");
+      const search=$("manualCustomerSearch");
       const selectedCustomer=customerSelect.value;
-      const query=normalizeManualCustomerSearch($("manualCustomerSearch").value);
-      let matches=customersCache.filter(c=>normalizeManualCustomerSearch(c.name).includes(query));
-      const selected=customersCache.find(c=>c.id===selectedCustomer);
-      if(selected && !matches.some(c=>c.id===selected.id)) matches=[selected,...matches];
+      const query=normalizeManualCustomerSearch(search.value);
+      const matches=query?customersCache.filter(c=>normalizeManualCustomerSearch(c.name).includes(query)):[];
       customerSelect.innerHTML='<option value="">Seleccioná un cliente…</option>';
       matches.forEach(c=>{
-        const opt=document.createElement("option");opt.value=c.id;
-        opt.textContent=c.name+" · "+(c.customer_type==="comercio"?"Comercio":"Particular")+" · "+(c.phone||"Sin teléfono");
+        const opt=document.createElement("option");opt.value=c.id;opt.textContent=c.name;
         customerSelect.append(opt);
       });
       if(editingGuestCustomer && selectedCustomer==="__guest_order__") {
@@ -747,10 +752,27 @@
         customerSelect.append(guestOption);
       }
       customerSelect.value=selectedCustomer;
-      if(!matches.length && !editingGuestCustomer) {
-        const empty=document.createElement("option");empty.disabled=true;empty.textContent="No se encontraron clientes.";
-        customerSelect.append(empty);
+      suggestions.innerHTML="";
+      suggestions.classList.toggle("hidden",!query);
+      if(!query)return;
+      if(!matches.length) {
+        const empty=document.createElement("div");empty.className="customer-suggestions-empty";empty.textContent="No se encontraron clientes.";
+        suggestions.append(empty);return;
       }
+      matches.slice(0,30).forEach(c=>{
+        const option=document.createElement("button");option.type="button";option.className="customer-suggestion";option.setAttribute("role","option");
+        option.textContent=c.name;
+        const detail=document.createElement("small");detail.textContent=(c.customer_type==="comercio"?"Comercio":"Particular")+" · "+(c.phone||"Sin teléfono");
+        option.append(detail);
+        option.addEventListener("click",()=>{
+          customerSelect.value=c.id;
+          search.value=c.name;
+          suggestions.classList.add("hidden");
+          suggestions.innerHTML="";
+          updateManualCustomerFields();
+        });
+        suggestions.append(option);
+      });
     }
     function fillManualOrderOptions() {
       const productSelect=$("manualProductSelect");
@@ -1462,7 +1484,11 @@
       if(isNew){$("manualCustomerSelect").value="";$("manualCustomerSearch").value="";renderManualCustomerOptions();$("manualDeliveryType").disabled=false;$("manualDeliveryType").value="envio";}
       updateManualTotals();
     });
-    $("manualCustomerSearch").addEventListener("input",renderManualCustomerOptions);
+    $("manualCustomerSearch").addEventListener("input",()=>{
+      $("manualCustomerSelect").value="";
+      renderManualCustomerOptions();
+      updateManualCustomerFields();
+    });
     $("manualCustomerSelect").addEventListener("change",updateManualCustomerFields);
     $("manualSaveCustomerType").addEventListener("click",async()=>{
       const customer=selectedManualCustomer();if(!customer)return;
