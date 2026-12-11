@@ -58,6 +58,8 @@
     .manual-order h3{font-size:16px;margin:0 0 10px}
     .manual-order select,.manual-order input,.manual-order textarea{width:100%;padding:12px;border:1px solid #cbd6e0;border-radius:10px;background:#fff;font:inherit;font-size:15px}
     .manual-order textarea{min-height:72px}
+    .customer-search-box{margin-top:10px;padding:10px 12px;background:#f3f7fa;border:1px solid #dce5ec;border-radius:11px}
+    .customer-search-box label{margin:0 0 6px}
     .manual-row{display:grid;grid-template-columns:1fr;gap:0 12px}
     .manual-cart-item{padding:10px 0;border-bottom:1px solid #e2e9ef;display:flex;justify-content:space-between;gap:10px;font-size:13px}
     .manual-cart-item small{display:block;color:#657789;margin-top:3px}
@@ -155,10 +157,12 @@
         <section id="manualOrderPanel" class="manual-order hidden">
           <h3 id="manualOrderTitle">Nuevo pedido manual</h3>
           <form id="manualOrderForm">
-            <label for="manualCustomerSearch">Buscar cliente existente</label>
-            <input id="manualCustomerSearch" type="search" placeholder="Escribí el nombre del cliente" autocomplete="off">
             <label for="manualCustomerSelect">Cliente existente</label>
             <select id="manualCustomerSelect"><option value="">Seleccioná un cliente…</option></select>
+            <div class="customer-search-box">
+              <label for="manualCustomerSearch">Buscar en la lista de clientes</label>
+              <input id="manualCustomerSearch" type="search" placeholder="Escribí el nombre del cliente" autocomplete="off">
+            </div>
             <div class="form-actions" style="margin-top:8px"><button id="manualNewCustomerButton" class="secondary" type="button">+ Registrar cliente nuevo</button></div>
             <div id="manualNewCustomerPanel" class="hidden">
               <div class="manual-row">
