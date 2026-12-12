@@ -41,11 +41,12 @@
     .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
     .form-grid{display:grid;grid-template-columns:1fr;gap:0 12px}
     .form-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
-    .order-heading{align-items:center;min-width:0}
-    .order-heading-copy{min-width:0;flex:1 1 220px}
-    .order-create-actions{display:flex;align-items:stretch;justify-content:flex-end;gap:9px;flex:0 1 auto;min-width:0}
-    .order-create-actions button{min-width:140px;flex:1 1 0;white-space:normal;overflow-wrap:anywhere;padding-left:10px;padding-right:10px}
-    @media(max-width:640px){.order-heading{align-items:stretch;gap:12px}.order-heading-copy{flex:1 1 100%}.order-create-actions{width:100%;flex:1 1 100%;justify-content:stretch}.order-create-actions button{min-width:0;flex:1 1 0}}
+    .order-heading{display:flex;flex-direction:column;align-items:stretch;gap:14px;min-width:0}
+    .order-heading-copy{min-width:0}
+    .order-create-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:440px;margin-left:auto}
+    .order-create-actions button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:58px;padding:10px 8px;white-space:normal;text-align:center;line-height:1.2;font-size:14px;font-weight:700;border-radius:12px;box-shadow:0 2px 5px #123b6318}
+    .order-action-label{display:block}
+    @media(max-width:380px){.order-create-actions{gap:8px}.order-create-actions button{font-size:13px;padding:9px 5px}}
     .form-actions button{flex:1;min-width:125px}
     .edit-button{padding:8px 11px;font-size:12px;white-space:nowrap}
     .item-main{min-width:0;flex:1}
@@ -165,7 +166,7 @@
         <div id="recentOrders" class="list"><p class="muted">Cargando…</p></div>
       </section>
       <section id="ordersTab" class="panel hidden">
-        <div class="row order-heading"><div class="order-heading-copy"><h2>Pedidos</h2><p class="sub" style="margin:4px 0 0">Cargá pedidos manuales y administrá los ya registrados.</p></div><div id="orderCreateActions" class="order-create-actions"><button id="newOrderButton" type="button">Nuevo pedido</button><button id="urgentOrderButton" type="button">Pedido de urgencia</button></div></div>
+        <div class="order-heading"><div class="order-heading-copy"><h2>Pedidos</h2><p class="sub" style="margin:4px 0 0">Cargá pedidos manuales y administrá los ya registrados.</p></div><div id="orderCreateActions" class="order-create-actions"><button id="newOrderButton" type="button"><span class="order-action-label">Nuevo<br>pedido</span></button><button id="urgentOrderButton" type="button"><span class="order-action-label">Pedido de<br>urgencia</span></button></div></div>
         <section id="manualOrderPanel" class="manual-order hidden">
           <h3 id="manualOrderTitle">Nuevo pedido manual</h3>
           <form id="manualOrderForm">
