@@ -41,6 +41,9 @@
     .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
     .form-grid{display:grid;grid-template-columns:1fr;gap:0 12px}
     .form-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+    .order-create-actions{display:flex;align-items:stretch;justify-content:flex-end;gap:9px;flex:0 0 auto}
+    .order-create-actions button{min-width:150px;flex:1;white-space:nowrap}
+    @media(max-width:640px){.order-create-actions{width:100%;flex:1}.order-create-actions button{min-width:0;flex:1}}
     .form-actions button{flex:1;min-width:125px}
     .edit-button{padding:8px 11px;font-size:12px;white-space:nowrap}
     .item-main{min-width:0;flex:1}
@@ -160,7 +163,7 @@
         <div id="recentOrders" class="list"><p class="muted">Cargando…</p></div>
       </section>
       <section id="ordersTab" class="panel hidden">
-        <div class="row"><div><h2>Pedidos</h2><p class="sub" style="margin:4px 0 0">Cargá pedidos manuales y administrá los ya registrados.</p></div><button id="newOrderButton" type="button">+ Nuevo pedido</button></div>
+        <div class="row"><div><h2>Pedidos</h2><p class="sub" style="margin:4px 0 0">Cargá pedidos manuales y administrá los ya registrados.</p></div><div id="orderCreateActions" class="order-create-actions"><button id="newOrderButton" type="button">Nuevo pedido</button><button id="urgentOrderButton" type="button">Pedido de urgencia</button></div></div>
         <section id="manualOrderPanel" class="manual-order hidden">
           <h3 id="manualOrderTitle">Nuevo pedido manual</h3>
           <form id="manualOrderForm">
@@ -1567,7 +1570,7 @@
     $("saveOrderStatus").addEventListener("click",saveOrderStatus);
     $("editOrderButton").addEventListener("click",openOrderForEditing);
     $("newOrderButton").addEventListener("click",()=>openManualOrder(false));
-    const urgentButton=document.createElement("button");urgentButton.type="button";urgentButton.className="secondary";urgentButton.textContent="+ Pedido de urgencia";urgentButton.addEventListener("click",()=>openManualOrder(true));$("newOrderButton").parentElement.append(urgentButton);
+    $("urgentOrderButton").addEventListener("click",()=>openManualOrder(true));
     $("purchaseDate").addEventListener("change",loadPurchaseList);$("purchasePdfButton").addEventListener("click",generatePurchasePdf);
     document.querySelectorAll("[data-purchase-category]").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll("[data-purchase-category]").forEach(b=>b.classList.toggle("active",b===btn));purchaseCategory=btn.dataset.purchaseCategory;renderPurchaseCategory();}));
     $("manualCancelOrder").addEventListener("click",closeManualOrder);
