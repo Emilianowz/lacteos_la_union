@@ -194,7 +194,12 @@
             </div>
             <div class="manual-product-config">
               <h3>Agregar productos</h3>
-              <label for="manualProductSelect">Producto del catálogo</label><select id="manualProductSelect"><option value="">Seleccioná un producto…</option></select>
+              <label for="manualProductSearch">Producto del catálogo</label>
+              <div class="customer-search-box">
+                <input id="manualProductSearch" type="search" placeholder="Escribí el nombre del producto" autocomplete="off" aria-autocomplete="list" aria-controls="manualProductSuggestions">
+                <div id="manualProductSuggestions" class="customer-suggestions hidden" role="listbox"></div>
+              </div>
+              <select id="manualProductSelect" class="hidden" aria-hidden="true" tabindex="-1"><option value="">Seleccioná un producto…</option></select>
               <div id="manualProductControls"></div>
               <div class="form-actions"><button id="manualAddProduct" type="button">Agregar al pedido</button></div>
             </div>
@@ -774,6 +779,37 @@
         suggestions.append(option);
       });
     }
+    function normalizeManualProductSearch(value) {
+      return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-AR").trim();
+    }
+    function renderManualProductOptions() {
+      const search=$("manualProductSearch");
+      const suggestions=$("manualProductSuggestions");
+      const query=normalizeManualProductSearch(search.value);
+      const matches=query?productsCache.filter(p=>p.active && normalizeManualProductSearch(p.name).includes(query)):[];
+      suggestions.innerHTML="";
+      suggestions.classList.toggle("hidden",!query);
+      if(!query)return;
+      if(!matches.length) {
+        const empty=document.createElement("div");empty.className="customer-suggestions-empty";empty.textContent="No se encontraron productos.";
+        suggestions.append(empty);return;
+      }
+      matches.slice(0,30).forEach(p=>{
+        const option=document.createElement("button");option.type="button";option.className="customer-suggestion";option.setAttribute("role","option");
+        option.textContent=p.name;
+        const detail=document.createElement("small");
+        detail.textContent=(p.category?.name ? p.category.name+" · " : "")+(p.sale_mode==="unit"?"Por unidad":p.sale_mode==="sliced"?"Por 100 g":"Por peso");
+        option.append(detail);
+        option.addEventListener("click",()=>{
+          $("manualProductSelect").value=p.id;
+          search.value=p.name;
+          suggestions.classList.add("hidden");
+          suggestions.innerHTML="";
+          renderManualProductControls();
+        });
+        suggestions.append(option);
+      });
+    }
     function fillManualOrderOptions() {
       const productSelect=$("manualProductSelect");
       renderManualCustomerOptions();
@@ -784,6 +820,7 @@
         productSelect.append(opt);
       });
       productSelect.value=selectedProduct;
+      renderManualProductOptions();
     }
     function selectedManualCustomer() {
       if($("manualCustomerSelect").value === "__guest_order__") return editingGuestCustomer;
@@ -1513,10 +1550,22 @@
       updateManualTotals();
     });
     $("manualDeliveryType").addEventListener("change",updateManualTotals);
+    $("manualProductSearch").addEventListener("input",()=>{
+      $("manualProductSelect").value="";
+      $("manualProductControls").innerHTML="";
+      renderManualProductOptions();
+    });
     $("manualProductSelect").addEventListener("change",renderManualProductControls);
     $("manualAddProduct").addEventListener("click",()=>{
-      try {manualCart.push(readManualProductLine());renderManualCart();$("manualProductSelect").value="";$("manualProductControls").innerHTML="";}
-      catch(error){showMessage($("manualOrderMessage"),error.message,"error");}
+      try {
+        manualCart.push(readManualProductLine());
+        renderManualCart();
+        $("manualProductSelect").value="";
+        $("manualProductSearch").value="";
+        $("manualProductSuggestions").classList.add("hidden");
+        $("manualProductSuggestions").innerHTML="";
+        $("manualProductControls").innerHTML="";
+      } catch(error){showMessage($("manualOrderMessage"),error.message,"error");}
     });
     $("manualOrderForm").addEventListener("submit",saveManualOrder);
     $("closeOrderDetail").addEventListener("click",()=>{
