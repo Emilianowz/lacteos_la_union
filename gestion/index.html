@@ -865,8 +865,8 @@
       editingOrderId=null;editingOrderItemIds=[];editingGuestCustomer=null;creatingUrgentOrder=!!isUrgent;
       $("manualOrderTitle").textContent=isUrgent?"Nuevo pedido de urgencia":"Nuevo pedido manual";$("manualSaveOrder").textContent=isUrgent?"Guardar pedido de urgencia":"Guardar pedido";
       $("urgentOrderDateWrap").classList.toggle("hidden",!isUrgent);
-      const yesterday=shiftDateInput(localDateInput(new Date()),-1);$("urgentOrderDate").value=yesterday;$("urgentOrderDate").min=yesterday;$("urgentOrderDate").max=yesterday;
       $("manualOrderForm").reset();manualCart=[];
+      const yesterday=shiftDateInput(localDateInput(new Date()),-1);$("urgentOrderDate").value=yesterday;$("urgentOrderDate").min=yesterday;$("urgentOrderDate").max=yesterday;
       $("manualNewCustomerPanel").classList.add("hidden");
       $("manualNewCustomerButton").classList.remove("hidden");
       $("manualCustomerSelect").disabled=false;
