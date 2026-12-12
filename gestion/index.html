@@ -151,6 +151,7 @@
       <nav class="nav" aria-label="Secciones">
         <button type="button" class="active" data-tab="dashboard">Resumen</button>
         <button type="button" data-tab="orders">Pedidos</button>
+        <button type="button" data-tab="purchases">Compras</button>
         <button type="button" data-tab="products">Catálogo</button>
         <button type="button" data-tab="customers">Clientes</button>
       </nav>
@@ -163,6 +164,7 @@
         <section id="manualOrderPanel" class="manual-order hidden">
           <h3 id="manualOrderTitle">Nuevo pedido manual</h3>
           <form id="manualOrderForm">
+            <div id="urgentOrderDateWrap" class="hidden"><label for="urgentOrderDate">Fecha de la lista de compra</label><input id="urgentOrderDate" type="date"><p class="field-help">El pedido se crea hoy y se incorpora a la lista del día anterior.</p></div>
             <label for="manualCustomerSearch">Cliente existente</label>
             <div class="customer-search-box">
               <input id="manualCustomerSearch" type="search" placeholder="Escribí el nombre del cliente" autocomplete="off" aria-autocomplete="list" aria-controls="manualCustomerSuggestions">
@@ -257,6 +259,13 @@
           <div id="orderDetailMessage" class="message hidden" role="status"></div>
         </section>
       </section>
+      <section id="purchasesTab" class="panel hidden">
+        <h2>Compras a proveedores</h2><p class="sub">Resumen de todos los pedidos de la jornada, sin importar su estado. Snacks Crunch queda excluido.</p>
+        <div class="manual-row"><div><label for="purchaseDate">Jornada de compra</label><input id="purchaseDate" type="date"></div><div><label>Estado de la lista</label><div id="purchaseListStatus" class="field-help">Seleccioná una fecha.</div></div></div>
+        <div class="nav"><button type="button" class="active" data-purchase-category="moriconi">Chacinados Moriconi</button><button type="button" data-purchase-category="quesos">Quesos Don Angel</button></div>
+        <div class="row"><h3 id="purchaseCategoryTitle">Chacinados Moriconi</h3><button id="purchasePdfButton" type="button">📄 Generar PDF</button></div>
+        <p id="purchaseListMeta" class="field-help"></p><div id="purchaseItemsList" class="list"></div><div id="purchaseListMessage" class="message hidden"></div>
+      </section>
       <section id="customersTab" class="panel hidden">
         <div class="row"><div><h2>Clientes</h2><p class="sub" style="margin:4px 0 0">Consultá y actualizá los datos de tus clientes.</p></div></div>
         <div id="customersList" class="list">
@@ -336,7 +345,7 @@
         const el = document.createElement("div"); el.className="item";
         const left=document.createElement("div"); left.className="item-main";
         const strong=document.createElement("strong"); strong.textContent="#" + o.order_number + " · " + (o.customer_name || "Cliente");
-        const small=document.createElement("small"); small.textContent=date(o.created_at) + " · " + (o.delivery_type==="envio"?"Envío":"Retiro");
+        const small=document.createElement("small"); small.textContent=date(o.created_at) + " · " + (o.delivery_type==="envio"?"Envío":"Retiro")+(o.is_urgent?" · PEDIDO DE URGENCIA":"");
         left.append(strong,small);
         const actions=document.createElement("div"); actions.className="order-actions";
         const pill=document.createElement("span"); pill.className="pill"; pill.textContent=statusLabel(o.status);
@@ -710,7 +719,7 @@
     async function loadData() {
       showMessage($("statusMessage"),"Conectado. Consultando pedidos y catálogo…");
       const [ordersRes,productsRes,categoriesRes,customersRes] = await Promise.all([
-        db.from("orders").select("id,order_number,customer_name,customer_phone,customer_email,customer_id,delivery_type,delivery_address,payment_method,source,status,subtotal,discount_percent,discount_amount,delivery_fee,total,notes,created_at").order("created_at",{ascending:false}).limit(50),
+        db.from("orders").select("id,order_number,customer_name,customer_phone,customer_email,customer_id,delivery_type,delivery_address,payment_method,source,status,subtotal,discount_percent,discount_amount,delivery_fee,total,notes,created_at,purchase_date,is_urgent").order("created_at",{ascending:false}).limit(50),
         db.from("products").select("id,name,category_id,description,sale_mode,unit_label,price,price_per_kg,price_per_100g,selection_config,active").order("name"),
         db.from("categories").select("id,name,active").order("sort_order"),
         db.from("customers").select("id,name,phone,email,address,customer_type,notes").order("name")
@@ -734,6 +743,8 @@
       renderFilteredOrders();
       renderProducts();
       renderCustomers();
+      if(!$("purchaseDate").value) $("purchaseDate").value=localDateInput(new Date());
+      await loadPurchaseList();
       $("statusMessage").className="message hidden";
     }
     function normalizeManualCustomerSearch(value) {
@@ -847,9 +858,14 @@
     function manualPrice(n) {
       return new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:2}).format(Number(n)||0);
     }
-    function openManualOrder() {
-      editingOrderId=null;editingOrderItemIds=[];editingGuestCustomer=null;
-      $("manualOrderTitle").textContent="Nuevo pedido manual";$("manualSaveOrder").textContent="Guardar pedido";
+    let creatingUrgentOrder=false;
+    function localDateInput(value){const d=value instanceof Date?value:new Date(value);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
+    function shiftDateInput(value,days){const p=value.split("-").map(Number),d=new Date(p[0],p[1]-1,p[2]);d.setDate(d.getDate()+days);return localDateInput(d);}
+    function openManualOrder(isUrgent=false) {
+      editingOrderId=null;editingOrderItemIds=[];editingGuestCustomer=null;creatingUrgentOrder=!!isUrgent;
+      $("manualOrderTitle").textContent=isUrgent?"Nuevo pedido de urgencia":"Nuevo pedido manual";$("manualSaveOrder").textContent=isUrgent?"Guardar pedido de urgencia":"Guardar pedido";
+      $("urgentOrderDateWrap").classList.toggle("hidden",!isUrgent);
+      const yesterday=shiftDateInput(localDateInput(new Date()),-1);$("urgentOrderDate").value=yesterday;$("urgentOrderDate").min=yesterday;$("urgentOrderDate").max=yesterday;
       $("manualOrderForm").reset();manualCart=[];
       $("manualNewCustomerPanel").classList.add("hidden");
       $("manualNewCustomerButton").classList.remove("hidden");
@@ -864,7 +880,7 @@
     }
     function closeManualOrder() {
       $("manualOrderPanel").classList.add("hidden");
-      editingOrderId=null;editingOrderItemIds=[];
+      editingOrderId=null;editingOrderItemIds=[];creatingUrgentOrder=false;$("urgentOrderDateWrap").classList.add("hidden");
       $("manualOrderTitle").textContent="Nuevo pedido manual";$("manualSaveOrder").textContent="Guardar pedido";
       $("manualOrderForm").reset();manualCart=[];
       renderManualCart();
@@ -1053,6 +1069,11 @@
           subtotal,discount_percent:discountPercent,discount_amount:discountAmount,delivery_fee:deliveryFee,
           total:subtotal-discountAmount+deliveryFee,notes:$("manualOrderNotes").value.trim()
         };
+        if(!editingOrderId && creatingUrgentOrder){
+          const targetDate=$("urgentOrderDate").value,yesterday=shiftDateInput(localDateInput(new Date()),-1);
+          if(targetDate!==yesterday)throw new Error("Los pedidos de urgencia deben imputarse a la jornada de ayer.");
+          orderPayload.purchase_date=targetDate;orderPayload.is_urgent=true;
+        }
         if(editingOrderId) {
           const {error:updateError}=await db.from("orders").update(orderPayload).eq("id",editingOrderId);
           if(updateError)throw updateError;
@@ -1229,6 +1250,40 @@
       if(Number(order.delivery_fee)>0) addTotal("Costo de envío",money(order.delivery_fee));
       addTotal("TOTAL DEL PEDIDO",money(order.total),true);
       content.append(totals);
+    }
+    let purchaseRowsCache=[],purchaseCategory="moriconi";
+    const PURCHASE_CATEGORIES={moriconi:{name:"Chacinados Moriconi",match:"chacinados moriconi"},quesos:{name:"Quesos Don Angel",match:"quesos don angel"}};
+    async function loadPurchaseList(){
+      const day=$("purchaseDate").value,target=$("purchaseItemsList");if(!day)return;
+      target.innerHTML='<p class="muted">Consultando pedidos…</p>';
+      try{
+        const {data:orders,error}=await db.from("orders").select("id,order_number,customer_name,created_at,purchase_date,is_urgent,status").eq("purchase_date",day).order("created_at");if(error)throw error;
+        const ids=(orders||[]).map(o=>o.id);
+        if(!ids.length){purchaseRowsCache=[];$("purchaseListMeta").textContent="0 pedidos en esta jornada.";renderPurchaseCategory();updatePurchaseStatus(day);return;}
+        const {data:items,error:itemError}=await db.from("order_items").select("id,order_id,product_id,product_name_snapshot,sale_mode_snapshot,unit_label_snapshot,quantity,selection_details").in("order_id",ids);if(itemError)throw itemError;
+        purchaseRowsCache=(items||[]).map(i=>{const p=productsCache.find(x=>x.id===i.product_id),c=categoriesCache.find(x=>x.id===p?.category_id);return {...i,categoryName:c?.name||""};}).filter(i=>[PURCHASE_CATEGORIES.moriconi.match,PURCHASE_CATEGORIES.quesos.match].includes(String(i.categoryName).toLowerCase()));
+        $("purchaseListMeta").textContent=orders.length+" pedidos · "+purchaseRowsCache.length+" renglones. Incluye todos los estados.";updatePurchaseStatus(day);renderPurchaseCategory();
+      }catch(e){target.textContent="No se pudo cargar la lista: "+(e.message||"Error desconocido");}
+    }
+    function updatePurchaseStatus(day){const today=localDateInput(new Date()),open=day>=shiftDateInput(today,-1);$("purchaseListStatus").textContent=open?"ABIERTA · permite pedidos urgentes":"CERRADA · solo consulta e historial";$("purchaseListStatus").style.color=open?"#21613a":"#922d27";}
+    function purchaseGroupedRows(){
+      const grouped=new Map(),cat=PURCHASE_CATEGORIES[purchaseCategory].match;
+      purchaseRowsCache.filter(i=>String(i.categoryName).toLowerCase()===cat).forEach(i=>{
+        const d=i.selection_details||{},label=d.selection_label||d.horm_fraction_label||d.selection_value||"",weight=Number(d.actual_weight_kg)||0,unit=weight?"kg":i.unit_label_snapshot||"unidad",qty=weight||Number(i.quantity)||0,key=[i.product_id||i.product_name_snapshot,label,unit].join("|");
+        if(!grouped.has(key))grouped.set(key,{name:i.product_name_snapshot,label,unit,qty:0,pending:false});const r=grouped.get(key);r.qty+=qty;if(d.pending_weighing&&!weight)r.pending=true;
+      });return [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,"es"));
+    }
+    function renderPurchaseCategory(){
+      $("purchaseCategoryTitle").textContent=PURCHASE_CATEGORIES[purchaseCategory].name;const target=$("purchaseItemsList");target.innerHTML="";const rows=purchaseGroupedRows();
+      if(!rows.length){target.innerHTML='<p class="muted">No hay productos de esta categoría para esta jornada.</p>';return;}
+      rows.forEach(r=>{const el=document.createElement("div");el.className="item";const left=document.createElement("div");left.className="item-main";const n=document.createElement("strong");n.textContent=r.name;const d=document.createElement("small");d.textContent=(r.label?r.label+" · ":"")+(r.pending?"Incluye cantidades pendientes de pesaje":"");left.append(n,d);const q=document.createElement("strong");q.textContent=r.pending?"A confirmar":r.qty.toLocaleString("es-AR",{maximumFractionDigits:3})+" "+r.unit;el.append(left,q);target.append(el);});
+    }
+    function generatePurchasePdf(){
+      const day=$("purchaseDate").value,cat=PURCHASE_CATEGORIES[purchaseCategory],rows=purchaseGroupedRows();
+      const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      const body=rows.map(r=>"<tr><td>"+esc(r.name)+(r.label?"<small>"+esc(r.label)+"</small>":"")+"</td><td>"+(r.pending?"A confirmar":esc(r.qty.toLocaleString("es-AR",{maximumFractionDigits:3})+" "+r.unit))+"</td></tr>").join("");
+      const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+esc(cat.name)+'</title><style>@page{size:A4;margin:18mm}body{font:14px Arial;color:#172b3d}h1{font-size:22px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #dce5ec}td:last-child,th:last-child{text-align:right}small{display:block;color:#657789;margin-top:4px}@media screen{.actions{margin-bottom:18px}}</style></head><body><div class="actions"><button onclick="window.print()">Imprimir / Guardar como PDF</button></div><h1>Lácteos La Unión · '+esc(cat.name)+'</h1><p>Lista de compra · Jornada '+esc(day)+'</p><table><thead><tr><th>Producto</th><th>Cantidad / presentación</th></tr></thead><tbody>'+body+'</tbody></table></body></html>';
+      const w=window.open("","_blank","width=900,height=700");if(!w){showMessage($("purchaseListMessage"),"Permití ventanas emergentes para generar el PDF.","error");return;}w.document.open();w.document.write(html);w.document.close();
     }
     function escapeTicketHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -1511,7 +1566,10 @@
     $("printOrderButton").addEventListener("click",generateOrderTicketPdf);
     $("saveOrderStatus").addEventListener("click",saveOrderStatus);
     $("editOrderButton").addEventListener("click",openOrderForEditing);
-    $("newOrderButton").addEventListener("click",openManualOrder);
+    $("newOrderButton").addEventListener("click",()=>openManualOrder(false));
+    const urgentButton=document.createElement("button");urgentButton.type="button";urgentButton.className="secondary";urgentButton.textContent="+ Pedido de urgencia";urgentButton.addEventListener("click",()=>openManualOrder(true));$("newOrderButton").parentElement.append(urgentButton);
+    $("purchaseDate").addEventListener("change",loadPurchaseList);$("purchasePdfButton").addEventListener("click",generatePurchasePdf);
+    document.querySelectorAll("[data-purchase-category]").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll("[data-purchase-category]").forEach(b=>b.classList.toggle("active",b===btn));purchaseCategory=btn.dataset.purchaseCategory;renderPurchaseCategory();}));
     $("manualCancelOrder").addEventListener("click",closeManualOrder);
     $("manualNewCustomerButton").addEventListener("click",()=>{
       $("manualNewCustomerPanel").classList.toggle("hidden");
@@ -1579,7 +1637,8 @@
     $("productForm").addEventListener("submit",saveProduct);
     document.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{
       document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===btn));
-      ["dashboard","orders","products","customers"].forEach(t=>$(t+"Tab").classList.toggle("hidden",t!==btn.dataset.tab));
+      ["dashboard","orders","purchases","products","customers"].forEach(t=>$(t+"Tab").classList.toggle("hidden",t!==btn.dataset.tab));
+      if(btn.dataset.tab==="purchases")loadPurchaseList();
     }));
     db.auth.getSession().then(({data})=>{if(data.session)openSession(data.session);});
     if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
