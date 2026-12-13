@@ -110,3 +110,26 @@ drop trigger if exists protect_customer_type_for_sellers on public.customers;
 create trigger protect_customer_type_for_sellers
   before insert or update of customer_type on public.customers
   for each row execute function public.protect_customer_type_for_sellers();
+
+
+-- Un vendedor solo puede asociar un pedido a un cliente de su propia cartera.
+drop policy if exists "orders_seller_create" on public.orders;
+create policy "orders_seller_create" on public.orders
+  for insert to authenticated
+  with check (
+    public.is_admin()
+    or (
+      created_by = auth.uid()
+      and status = 'pedido_tomado'
+      and source = 'app'
+      and (
+        customer_id is null
+        or exists (
+          select 1
+          from public.customers c
+          where c.id = customer_id
+            and c.created_by = auth.uid()
+        )
+      )
+    )
+  );
