@@ -41,9 +41,6 @@ Deno.serve(async (req: Request) => {
     if (!isValidationRequest && !isQuoteRequest && (!payment || items.length === 0 || items.length > 100)) {
       return json(400, { error: "Faltan datos obligatorios o el pedido no contiene productos." });
     }
-    if (deliveryType === "envio" && !address) {
-      return json(400, { error: "Falta el domicilio de entrega." });
-    }
 
     const cleanItems = items.map((item: Record<string, unknown>) => {
       const mode = ["unit", "weight", "portion", "sliced"].includes(String(item.sale_mode_snapshot))
