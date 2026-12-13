@@ -66,3 +66,22 @@ $$;
 
 revoke all on function public.customer_duplicate_exists(text, text) from public;
 grant execute on function public.customer_duplicate_exists(text, text) to authenticated;
+
+
+-- El vendedor puede registrar únicamente el evento inicial de su propio pedido.
+-- No puede insertar cambios posteriores de estado.
+drop policy if exists "order_status_history_seller_initial_insert" on public.order_status_history;
+create policy "order_status_history_seller_initial_insert" on public.order_status_history
+  for insert to authenticated
+  with check (
+    changed_by = auth.uid()
+    and previous_status is null
+    and new_status = 'pedido_tomado'
+    and exists (
+      select 1
+      from public.orders o
+      where o.id = order_id
+        and o.created_by = auth.uid()
+        and o.status = 'pedido_tomado'
+    )
+  );
