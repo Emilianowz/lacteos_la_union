@@ -85,3 +85,30 @@ create policy "order_status_history_seller_initial_insert" on public.order_statu
         and o.status = 'pedido_tomado'
     )
   );
+
+
+-- La clasificación de comercio requiere validación administrativa.
+-- Impide que un vendedor la asigne al crear o editar un cliente, incluso por API.
+create or replace function public.protect_customer_type_for_sellers()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    if tg_op = 'INSERT' and new.customer_type <> 'particular' then
+      raise exception 'Solo un administrador puede registrar un cliente como comercio.';
+    end if;
+    if tg_op = 'UPDATE' and new.customer_type is distinct from old.customer_type then
+      raise exception 'Solo un administrador puede cambiar la clasificación del cliente.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_customer_type_for_sellers on public.customers;
+create trigger protect_customer_type_for_sellers
+  before insert or update of customer_type on public.customers
+  for each row execute function public.protect_customer_type_for_sellers();
