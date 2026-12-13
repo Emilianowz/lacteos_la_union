@@ -159,8 +159,23 @@
         <button type="button" data-tab="orders">Pedidos</button>
         <button type="button" data-tab="purchases" data-admin-only>Compras</button>
         <button type="button" data-tab="products" data-admin-only>Catálogo</button>
+        <button type="button" data-tab="users" data-admin-only>Usuarios</button>
         <button type="button" data-tab="customers">Clientes</button>
       </nav>
+      <section id="usersTab" class="panel hidden">
+        <h2>Usuarios</h2>
+        <p class="sub">Invitá vendedores para que ingresen a Gestión desde sus propios teléfonos.</p>
+        <form id="createSellerForm">
+          <label for="sellerFullName">Nombre del vendedor</label>
+          <input id="sellerFullName" maxlength="120" autocomplete="name" required>
+          <label for="sellerEmail">Correo electrónico</label>
+          <input id="sellerEmail" type="email" maxlength="254" autocomplete="email" required>
+          <div id="createSellerMessage" class="message hidden" role="status"></div>
+          <button id="createSellerButton" class="full" type="submit">Enviar invitación</button>
+        </form>
+        <h3 style="margin-top:24px">Cuentas registradas</h3>
+        <div id="usersList" class="list"><p class="muted">Cargando usuarios…</p></div>
+      </section>
       <section id="dashboardTab" class="panel">
         <h2>Actividad reciente</h2><p class="sub">Los datos se consultan directamente desde la base de datos.</p>
         <div id="recentOrders" class="list"><p class="muted">Cargando…</p></div>
@@ -754,9 +769,65 @@
       renderProducts();
       renderCustomers();
       if(!$("purchaseDate").value) $("purchaseDate").value=localDateInput(new Date());
-      if(isAdmin()) await loadPurchaseList();
+      if(isAdmin()) { await loadPurchaseList(); await loadUsers(); }
       $("statusMessage").className="message hidden";
     }
+    async function loadUsers() {
+      if(!isAdmin()) return;
+      const target=$("usersList");
+      target.innerHTML='<p class="muted">Consultando usuarios…</p>';
+      const {data,error}=await db.from("profiles")
+        .select("id,full_name,email,role,active,created_at")
+        .order("created_at",{ascending:true});
+      if(error) { target.textContent="No se pudieron consultar los usuarios: "+error.message; return; }
+      target.innerHTML="";
+      if(!data?.length) { target.innerHTML='<p class="muted">Todavía no hay usuarios registrados.</p>'; return; }
+      data.forEach(profile=>{
+        const row=document.createElement("div");row.className="item";
+        const main=document.createElement("div");main.className="item-main";
+        const name=document.createElement("strong");name.textContent=profile.full_name||"Usuario sin nombre";
+        const detail=document.createElement("small");detail.textContent=(profile.email||"Sin correo")+" · "+(profile.role==="admin"?"Administrador":"Vendedor");
+        const status=document.createElement("span");status.className="pill"+(profile.active?"":" off");status.textContent=profile.active?"Activo":"Suspendido";
+        main.append(name,detail);
+        const actions=document.createElement("div");actions.className="order-actions";actions.append(status);
+        if(profile.role==="seller") {
+          const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary edit-button";
+          toggle.textContent=profile.active?"Suspender":"Reactivar";
+          toggle.addEventListener("click",async()=>{
+            if(profile.id===currentUser?.id) return;
+            toggle.disabled=true;
+            const {error:updateError}=await db.from("profiles").update({active:!profile.active}).eq("id",profile.id);
+            if(updateError) {
+              showMessage($("statusMessage"),"No se pudo cambiar el acceso: "+updateError.message,"error");
+              toggle.disabled=false;return;
+            }
+            await loadUsers();
+            showMessage($("statusMessage"),profile.active?"Acceso del vendedor suspendido.":"Acceso del vendedor reactivado.","ok");
+          });
+          actions.append(toggle);
+        }
+        row.append(main,actions);target.append(row);
+      });
+    }
+    async function createSeller(event) {
+      event.preventDefault();
+      if(!isAdmin()) return;
+      const button=$("createSellerButton");button.disabled=true;button.textContent="Enviando…";
+      $("createSellerMessage").className="message hidden";
+      try {
+        const full_name=$("sellerFullName").value.trim();
+        const email=$("sellerEmail").value.trim().toLowerCase();
+        const {data,error}=await db.functions.invoke("create-seller-user",{body:{full_name,email}});
+        if(error) throw error;
+        if(data?.error) throw new Error(data.error);
+        $("createSellerForm").reset();
+        showMessage($("createSellerMessage"),data?.message||"Invitación enviada correctamente.","ok");
+        await loadUsers();
+      } catch(error) {
+        showMessage($("createSellerMessage"),error.message||"No se pudo enviar la invitación.","error");
+      } finally {button.disabled=false;button.textContent="Enviar invitación";}
+    }
+    $("createSellerForm").addEventListener("submit",createSeller);
     function normalizeManualCustomerSearch(value) {
       return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-AR").trim();
     }
@@ -1660,8 +1731,9 @@
     $("productForm").addEventListener("submit",saveProduct);
     document.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{
       document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===btn));
-      ["dashboard","orders","purchases","products","customers"].forEach(t=>$(t+"Tab").classList.toggle("hidden",t!==btn.dataset.tab));
+      ["dashboard","orders","purchases","products","customers","users"].forEach(t=>$(t+"Tab").classList.toggle("hidden",t!==btn.dataset.tab));
       if(btn.dataset.tab==="purchases" && isAdmin())loadPurchaseList();
+      if(btn.dataset.tab==="users" && isAdmin())loadUsers();
     }));
     db.auth.getSession().then(({data})=>{if(data.session)openSession(data.session);});
     if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
