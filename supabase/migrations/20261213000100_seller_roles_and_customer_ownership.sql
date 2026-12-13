@@ -1,6 +1,8 @@
 -- Lácteos La Unión: soporte para vendedores y administración de usuarios.
 -- Ejecutar una sola vez en Supabase SQL Editor.
 
+create extension if not exists unaccent;
+
 alter table public.profiles
   add column if not exists email text;
 
