@@ -196,7 +196,7 @@
             <div id="manualNewCustomerPanel" class="hidden">
               <div class="manual-row">
                 <div><label for="manualCustomerName">Nombre / razón social</label><input id="manualCustomerName" maxlength="180"></div>
-                <div data-admin-only><label for="manualCustomerType">Tipo de cliente</label><select id="manualCustomerType"><option value="particular">Particular</option><option value="comercio">Comercio</option></select></div>
+                <div data-admin-only><label for="manualCustomerType">Tipo de cliente</label><select id="manualCustomerType"><option value="particular">Particular</option><option value="comercio" selected>Comercio</option></select></div>
                 <div><label for="manualCustomerPhone">Teléfono</label><input id="manualCustomerPhone" maxlength="40"></div>
                 <div><label for="manualCustomerEmail">Correo (opcional)</label><input id="manualCustomerEmail" type="email" maxlength="180"></div>
                 <div class="wide"><label for="manualCustomerAddress">Domicilio</label><input id="manualCustomerAddress" maxlength="300"></div>
@@ -969,7 +969,7 @@
       editingOrderId=null;editingOrderItemIds=[];editingGuestCustomer=null;creatingUrgentOrder=!!isUrgent;
       $("manualOrderTitle").textContent=isUrgent?"Nuevo pedido de urgencia":"Nuevo pedido manual";$("manualSaveOrder").textContent=isUrgent?"Guardar pedido de urgencia":"Guardar pedido";
       $("urgentOrderDateWrap").classList.toggle("hidden",!isUrgent);
-      $("manualOrderForm").reset();manualCart=[];
+      $("manualOrderForm").reset();$("manualCustomerType").value="comercio";$("manualDeliveryType").value="envio";manualCart=[];
       const yesterday=shiftDateInput(localDateInput(new Date()),-1);$("urgentOrderDate").value=yesterday;$("urgentOrderDate").min=yesterday;$("urgentOrderDate").max=yesterday;
       $("manualNewCustomerPanel").classList.add("hidden");
       $("manualNewCustomerButton").classList.remove("hidden");
