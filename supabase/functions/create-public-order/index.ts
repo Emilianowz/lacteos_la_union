@@ -102,70 +102,59 @@ Deno.serve(async (req: Request) => {
       return meters;
     };
 
-    if (isQuoteRequest) {
-      if (deliveryType !== "envio" || !address) {
-        return json(400, { error: "Ingresá el domicilio para calcular el envío." });
-      }
-      const distanceMeters = await getDeliveryDistance(address, locality);
-      const deliveryFee = Math.ceil(distanceMeters / 500) * 400;
-      return json(200, { ok: true, distance_meters: distanceMeters, delivery_fee: deliveryFee });
-    }
-
     const subtotal = cleanItems.reduce((sum, item) => sum + (item.line_total ?? 0), 0);
-    const customerAddress = String(body.customer_address ?? "").trim().slice(0, 300);
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceKey) throw new Error("La función no está configurada en Supabase.");
-
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
-    const productIds = [...new Set(cleanItems.flatMap((item) => item.product_id ? [item.product_id] : []))];
-    if (productIds.length) {
-      const { data: availableProducts, error: catalogError } = await db.from("products")
-        .select("id,active").in("id", productIds);
-      if (catalogError) throw catalogError;
-      const activeProductIds = new Set((availableProducts || []).filter((product: any) => product.active).map((product: any) => product.id));
-      if (productIds.some((id) => !activeProductIds.has(id))) {
-        return json(409, { error: "Uno o más productos ya no están disponibles. Actualizá la página y volvé a armar el pedido." });
-      }
-    }
-    const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-    const digits = (value: string) => value.replace(/\D/g, "");
-    let customerId: string | null = null;
-    let isBusiness = false;
-    if (body.customer_type === "comercio") {
-      if (!customerAddress) return json(400, { error: "Ingresá el domicilio registrado del comercio." });
-      const { data: businesses, error: customerError } = await db.from("customers")
-        .select("id,name,phone,address").eq("customer_type", "comercio");
-      if (customerError) throw customerError;
-      const match = (businesses || []).find((c: any) =>
-        normalize(c.name || "") === normalize(name) &&
-        digits(c.phone || "") === digits(phone) &&
-        normalize(c.address || "") === normalize(customerAddress)
-      );
-      if (!match) return json(403, { error: "No pudimos validar los datos del comercio. Revisá nombre, teléfono y domicilio o realizá el pedido como particular." });
-      customerId = match.id;
-      isBusiness = true;
-    }
+    const normalize = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/\\s+/g, " ").trim();
+    const digits = (value: string) => value.replace(/\\D/g, "");
+    const { data: customers, error: customerError } = await db.from("customers")
+      .select("id,name,phone,address,customer_type");
+    if (customerError) throw customerError;
+    const matchedCustomer = (customers || []).find((customer: any) =>
+      normalize(customer.name || "") === normalize(name) &&
+      digits(customer.phone || "") === digits(phone) &&
+      (body.customer_type !== "comercio" || customer.customer_type === "comercio")
+    ) || null;
+    const isBusiness = matchedCustomer?.customer_type === "comercio";
+
     if (isValidationRequest) {
-      if (body.customer_type !== "comercio") {
-        return json(400, { error: "La validación solicitada corresponde a un comercio." });
-      }
-      return json(200, {
-        ok: true,
-        authorized: isBusiness,
-        benefit: isBusiness ? "5% de descuento y envío gratis" : null
-      });
+      const authorized = body.customer_type === "comercio" && isBusiness;
+      return json(200, { ok: true, authorized, benefit: authorized ? "Envío gratis" : null });
     }
-    const discountPercent = isBusiness ? 5 : 0;
-    const discountAmount = Number((subtotal * discountPercent / 100).toFixed(2));
-    const deliveryDistance = deliveryType === "envio" && !isBusiness ? await getDeliveryDistance(address, locality) : 0;
+
+    if (deliveryType === "envio") {
+      if (!matchedCustomer) {
+        return json(404, { error: "No encontramos un cliente registrado con ese nombre y teléfono. Contactanos para registrar o actualizar tus datos." });
+      }
+      if (!String(matchedCustomer.address || "").trim()) {
+        return json(400, { error: "El cliente no tiene un domicilio registrado. Contactanos para actualizar la ficha antes de solicitar el envío." });
+      }
+    }
+
+    if (isQuoteRequest) {
+      if (deliveryType !== "envio") return json(400, { error: "El pedido no requiere envío." });
+      const registeredAddress = String(matchedCustomer.address).trim();
+      const distanceMeters = isBusiness ? 0 : await getDeliveryDistance(registeredAddress, "San Lorenzo");
+      const deliveryFee = isBusiness ? 0 : Math.ceil(distanceMeters / 500) * 400;
+      return json(200, { ok: true, delivery_address: registeredAddress, distance_meters: distanceMeters, delivery_fee: deliveryFee });
+    }
+
+    const productIds = [...new Set(cleanItems.flatMap((item) => item.product_id ? [item.product_id] : []))];
+    const customerId: string | null = matchedCustomer?.id || null;
+    const discountPercent = 0;
+    const discountAmount = 0;
+    const registeredAddress = deliveryType === "envio" ? String(matchedCustomer?.address || "").trim() : "";
+    const deliveryDistance = deliveryType === "envio" && !isBusiness
+      ? await getDeliveryDistance(registeredAddress, "San Lorenzo") : 0;
     const deliveryFee = isBusiness || deliveryType !== "envio" ? 0 : Math.ceil(deliveryDistance / 500) * 400;
     const { data: order, error: orderError } = await db.from("orders").insert({
       customer_id: customerId,
       customer_name: name,
       customer_phone: phone,
       delivery_type: deliveryType,
-      delivery_address: deliveryType === "envio" ? `${address}, ${locality}` : null,
+      delivery_address: deliveryType === "envio" ? registeredAddress + ", San Lorenzo" : null,
       payment_method: payment,
       source: "web",
       status: "pedido_tomado",
@@ -173,7 +162,7 @@ Deno.serve(async (req: Request) => {
       discount_percent: discountPercent,
       discount_amount: discountAmount,
       delivery_fee: deliveryFee,
-      total: subtotal - discountAmount + deliveryFee,
+      total: subtotal + deliveryFee,
       notes: "",
     }).select("id,order_number").single();
 
