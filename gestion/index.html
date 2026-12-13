@@ -196,7 +196,7 @@
             <div id="manualNewCustomerPanel" class="hidden">
               <div class="manual-row">
                 <div><label for="manualCustomerName">Nombre / razón social</label><input id="manualCustomerName" maxlength="180"></div>
-                <div><label for="manualCustomerType">Tipo de cliente</label><select id="manualCustomerType"><option value="particular">Particular</option><option value="comercio">Comercio</option></select></div>
+                <div data-admin-only><label for="manualCustomerType">Tipo de cliente</label><select id="manualCustomerType"><option value="particular">Particular</option><option value="comercio">Comercio</option></select></div>
                 <div><label for="manualCustomerPhone">Teléfono</label><input id="manualCustomerPhone" maxlength="40"></div>
                 <div><label for="manualCustomerEmail">Correo (opcional)</label><input id="manualCustomerEmail" type="email" maxlength="180"></div>
                 <div class="wide"><label for="manualCustomerAddress">Domicilio</label><input id="manualCustomerAddress" maxlength="300"></div>
@@ -288,7 +288,7 @@
         <p id="purchaseListMeta" class="field-help"></p><div id="purchaseItemsList" class="list"></div><div id="purchaseListMessage" class="message hidden"></div>
       </section>
       <section id="customersTab" class="panel hidden">
-        <div class="row"><div><h2>Clientes</h2><p class="sub" style="margin:4px 0 0">Consultá y actualizá los datos de tus clientes.</p></div></div>
+        <div class="row"><div><h2>Clientes</h2><p class="sub" style="margin:4px 0 0">Consultá y actualizá los datos de tus clientes.</p></div><button id="newCustomerButton" type="button">Nuevo cliente</button></div>
         <div id="customersList" class="list">
           <input id="customerSearch" type="search" aria-label="Buscar clientes por nombre" placeholder="Buscar cliente por nombre…" autocomplete="off">
           <div id="customersListItems" class="list"></div>
@@ -301,7 +301,7 @@
               <div><label for="editCustomerPhone">Teléfono</label><input id="editCustomerPhone" maxlength="40" required></div>
               <div><label for="editCustomerEmail">Correo electrónico</label><input id="editCustomerEmail" type="email" maxlength="180"></div>
               <div class="wide"><label for="editCustomerAddress">Domicilio</label><input id="editCustomerAddress" maxlength="300"></div>
-              <div><label for="editCustomerType">Tipo de cliente</label><select id="editCustomerType"><option value="particular">Particular</option><option value="comercio">Comercio</option></select></div>
+              <div data-admin-only><label for="editCustomerType">Tipo de cliente</label><select id="editCustomerType"><option value="particular">Particular</option><option value="comercio">Comercio</option></select></div>
             </div>
             <label for="editCustomerNotes">Observaciones (opcional)</label><textarea id="editCustomerNotes" maxlength="1000"></textarea>
             <div id="customerEditMessage" class="message hidden" role="status"></div>
@@ -692,7 +692,15 @@
     $("customerSearch").addEventListener("input",renderCustomers);
     $("customersList").addEventListener("click",e=>{const b=e.target.closest("button[data-customer-id]");if(b)openCustomerEditor(b.dataset.customerId);});
     $("customerEditForm").addEventListener("submit",saveCustomerChanges);
-    $("cancelCustomerEdit").addEventListener("click",()=>{$("customerEditPanel").classList.add("hidden");editingCustomerId=null;});
+    $("newCustomerButton").addEventListener("click",()=>{
+      editingCustomerId=null;$("customerEditForm").reset();
+      $("customerEditTitle").textContent="Registrar cliente nuevo";
+      $("saveCustomerButton").textContent="Registrar cliente";
+      $("customerEditMessage").className="message hidden";
+      $("customerEditPanel").classList.remove("hidden");
+      $("customerEditPanel").scrollIntoView({behavior:"smooth",block:"start"});
+    });
+    $("cancelCustomerEdit").addEventListener("click",()=>{$("customerEditPanel").classList.add("hidden");editingCustomerId=null;$("customerEditForm").reset();$("saveCustomerButton").textContent="Guardar cambios";});
     $("productSearch").addEventListener("input", renderProducts);
     let editingCustomerId=null;
     function renderCustomers() {
@@ -720,26 +728,43 @@
       $("editCustomerAddress").value=c.address||"";
       $("editCustomerType").value=c.customer_type||"particular";
       $("editCustomerNotes").value=c.notes||"";
+      $("saveCustomerButton").textContent="Guardar cambios";
       $("customerEditMessage").className="message hidden";
       $("customerEditPanel").classList.remove("hidden");
       $("customerEditPanel").scrollIntoView({behavior:"smooth",block:"start"});
     }
     async function saveCustomerChanges(event) {
-      event.preventDefault();if(!editingCustomerId)return;
-      const button=$("saveCustomerButton");button.disabled=true;button.textContent="Guardando…";
+      event.preventDefault();
+      const creating=!editingCustomerId;
+      const button=$("saveCustomerButton");button.disabled=true;button.textContent=creating?"Registrando…":"Guardando…";
       try {
-        const payload={name:$("editCustomerName").value.trim(),phone:$("editCustomerPhone").value.trim(),email:$("editCustomerEmail").value.trim()||null,address:$("editCustomerAddress").value.trim()||null,customer_type:$("editCustomerType").value,notes:$("editCustomerNotes").value.trim()};
+        const payload={name:$("editCustomerName").value.trim(),phone:$("editCustomerPhone").value.trim(),email:$("editCustomerEmail").value.trim()||null,address:$("editCustomerAddress").value.trim()||null,notes:$("editCustomerNotes").value.trim()};
+        if(isAdmin()) payload.customer_type=$("editCustomerType").value;
         if(!payload.name||!payload.phone)throw new Error("Completá el nombre y el teléfono del cliente.");
-        const {data,error}=await db.from("customers").update(payload).eq("id",editingCustomerId).select("id,name,phone,email,address,customer_type,notes").single();
+        let data,error;
+        if(creating) {
+          const {data:duplicate,error:duplicateError}=await db.rpc("customer_duplicate_exists",{p_name:payload.name,p_phone:payload.phone});
+          if(duplicateError)throw duplicateError;
+          if(duplicate)throw new Error("Ya existe un cliente con ese nombre y teléfono. Buscalo en la lista para evitar duplicados.");
+          const created=await db.from("customers").insert({...payload,customer_type:isAdmin()?$("editCustomerType").value:"particular",created_by:currentUser.id}).select("id,name,phone,email,address,customer_type,notes").single();
+          data=created.data;error=created.error;
+        } else {
+          const updated=await db.from("customers").update(payload).eq("id",editingCustomerId).select("id,name,phone,email,address,customer_type,notes").single();
+          data=updated.data;error=updated.error;
+        }
         if(error)throw error;
-        const index=customersCache.findIndex(c=>c.id===editingCustomerId);
-        if(index>=0)customersCache[index]=data;
+        if(creating) customersCache.push(data);
+        else {
+          const index=customersCache.findIndex(c=>c.id===editingCustomerId);
+          if(index>=0)customersCache[index]=data;
+        }
         fillManualOrderOptions();renderCustomers();
-        $("customerEditTitle").textContent="Editar: "+data.name;
-        showMessage($("customerEditMessage"),"Datos del cliente actualizados correctamente. Los pedidos anteriores conservan los datos que tenían registrados.","ok");
+        $("customerEditTitle").textContent=(creating?"Nuevo cliente: ":"Editar: ")+data.name;
+        showMessage($("customerEditMessage"),creating?"Cliente registrado correctamente.":"Datos del cliente actualizados correctamente. Los pedidos anteriores conservan los datos que tenían registrados.","ok");
+        if(creating) { editingCustomerId=null; $("customerEditForm").reset(); $("saveCustomerButton").textContent="Registrar cliente"; }
       } catch(error) {
         showMessage($("customerEditMessage"),"No se pudieron guardar los cambios: "+(error.message||"Error desconocido"),"error");
-      } finally {button.disabled=false;button.textContent="Guardar cambios";}
+      } finally {button.disabled=false;button.textContent=editingCustomerId?"Guardar cambios":"Registrar cliente";}
     }
     async function loadData() {
       showMessage($("statusMessage"),"Conectado. Consultando pedidos y catálogo…");
