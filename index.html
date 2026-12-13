@@ -845,7 +845,7 @@
             <label>Tipo de entrega *</label>
             <select id="entrega" onchange="actualizarEntrega()">
                 <option value="retiro">Retirar en Santiago del Estero 1047 — Gratis</option>
-                <option value="envio">Envío a domicilio — según distancia</option>
+                <option value="envio">Envío a domicilio — sin cargo</option>
             </select>
         </div>
         <div class="form-group" id="campoDomicilio" hidden>
@@ -1532,7 +1532,7 @@ async function enviarWhatsApp() {
 
         lineas.push('');
         lineas.push('*Subtotal de productos:* ' + formatoMoneda(subtotal));
-        if (entrega === 'envio') lineas.push('*Envío:* Sin cargo);
+        if (entrega === 'envio') lineas.push('*Envío:* Sin cargo');
         lineas.push('*TOTAL ESTIMADO:* ' + formatoMoneda(totalFinal));
         if (items.some(item => item.selection_details?.pending_weighing)) {
             lineas.push('');
