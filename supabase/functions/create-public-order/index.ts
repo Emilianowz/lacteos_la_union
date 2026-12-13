@@ -104,8 +104,8 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceKey) throw new Error("La función no está configurada en Supabase.");
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
-    const normalize = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/\\s+/g, " ").trim();
-    const digits = (value: string) => value.replace(/\\D/g, "");
+    const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+    const digits = (value: string) => value.replace(/\D/g, "");
     const { data: customers, error: customerError } = await db.from("customers")
       .select("id,name,phone,address,customer_type");
     if (customerError) throw customerError;
