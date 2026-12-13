@@ -57,10 +57,10 @@ as $$
   select exists (
     select 1
     from public.customers c
-    where lower(regexp_replace(trim(unaccent(coalesce(c.name, ''))), '\\s+', ' ', 'g'))
-        = lower(regexp_replace(trim(unaccent(coalesce(p_name, ''))), '\\s+', ' ', 'g'))
-      and regexp_replace(coalesce(c.phone, ''), '\\D', '', 'g')
-        = regexp_replace(coalesce(p_phone, ''), '\\D', '', 'g')
+    where lower(regexp_replace(trim(unaccent(coalesce(c.name, ''))), '[[:space:]]+', ' ', 'g'))
+        = lower(regexp_replace(trim(unaccent(coalesce(p_name, ''))), '[[:space:]]+', ' ', 'g'))
+      and regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g')
+        = regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g')
   );
 $$;
 
