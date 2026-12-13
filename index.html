@@ -1219,7 +1219,7 @@ async function cotizarEnvio() {
     if (cotizacionEnvio !== null && domicilioCotizado === claveCliente) return;
     if (cotizandoEnvio) return;
     cotizandoEnvio = true;
-    if (estado) estado.textContent = 'Calculando recorrido por calles…';
+    if (estado) estado.textContent = 'Verificando domicilio registrado…';
     try {
         const respuesta = await fetch('https://mcldznfvurasijsmjrnp.supabase.co/functions/v1/create-public-order', {
             method: 'POST',
@@ -1227,16 +1227,14 @@ async function cotizarEnvio() {
             body: JSON.stringify({ action: 'quote_delivery', delivery_type: 'envio', customer_name: nombre, customer_phone: telefono })
         });
         const resultado = await respuesta.json().catch(() => ({}));
-        if (!respuesta.ok || !resultado.ok) throw new Error(resultado.error || 'No pudimos calcular el envío.');
-        cotizacionEnvio = Number(resultado.delivery_fee);
+        if (!respuesta.ok || !resultado.ok) throw new Error(resultado.error || 'No pudimos verificar el domicilio registrado.');
+        cotizacionEnvio = 0;
         domicilioCotizado = claveCliente;
-        if (estado) estado.textContent = cotizacionEnvio === 0
-            ? `Domicilio registrado: ${resultado.delivery_address} · Envío sin cargo.`
-            : `Domicilio registrado: ${resultado.delivery_address} · Distancia: ${(resultado.distance_meters / 1000).toFixed(2).replace('.', ',')} km · Envío: ${formatoMoneda(cotizacionEnvio)}`;
+        if (estado) estado.textContent = `Domicilio registrado: ${resultado.delivery_address} · Envío sin cargo.`;
     } catch (error) {
         cotizacionEnvio = null;
         domicilioCotizado = '';
-        if (estado) estado.textContent = error.message || 'No se pudo calcular el envío. Revisá el domicilio.';
+        if (estado) estado.textContent = error.message || 'No se pudo verificar el domicilio. Revisá los datos del cliente.';
     } finally {
         cotizandoEnvio = false;
         actualizarResumen();
@@ -1338,13 +1336,9 @@ function actualizarResumen() {
     
     const filaEnvio = document.getElementById('fila-envio');
     const esEnvio = entrega === 'envio';
-    const costoEnvio = esEnvio && !esComercio ? (cotizacionEnvio ?? 0) : 0;
+    const costoEnvio = 0;
     filaEnvio.hidden = !esEnvio;
-    if (esEnvio && cotizacionEnvio === null) {
-        document.getElementById('res-envio').textContent = esComercio ? 'Sin cargo' : 'A calcular';
-    }
-    document.getElementById('res-envio').textContent = formatoMoneda(costoEnvio);
-    totalFinal += costoEnvio;
+    if (esEnvio) document.getElementById('res-envio').textContent = 'Sin cargo';
     
     document.getElementById('res-subtotal').textContent = formatoMoneda(subtotal);
     document.getElementById('res-total').textContent = formatoMoneda(totalFinal);
@@ -1464,7 +1458,7 @@ async function enviarWhatsApp() {
     if (entrega === 'envio') {
         await cotizarEnvio();
         if (cotizacionEnvio === null || domicilioCotizado !== nombre + '|' + telefono) {
-            mostrarAviso('No pudimos obtener el domicilio registrado o calcular el envío. Verificá que el cliente esté registrado y que sus datos sean correctos.');
+            mostrarAviso('No pudimos obtener el domicilio registrado. Verificá que el cliente esté registrado y que sus datos sean correctos.');
             return;
         }
     }
@@ -1500,8 +1494,8 @@ async function enviarWhatsApp() {
         const subtotal = calcularTotal();
         const esComercio = comercioValidado && tipoCliente === 'comercio';
         const descuento = 0;
-        const costoEnvio = entrega === 'envio' && !esComercio ? (cotizacionEnvio ?? 0) : 0;
-        const totalFinal = subtotal + costoEnvio;
+        const costoEnvio = 0;
+        const totalFinal = subtotal;
         const pagoTexto = pago === 'efectivo' ? 'Efectivo' : pago === 'transferencia' ? 'Transferencia' : 'Débito';
 
         const lineas = [
@@ -1538,7 +1532,7 @@ async function enviarWhatsApp() {
 
         lineas.push('');
         lineas.push('*Subtotal de productos:* ' + formatoMoneda(subtotal));
-        if (entrega === 'envio') lineas.push('*Envío:* ' + (esComercio ? 'Sin cargo' : formatoMoneda(costoEnvio)));
+        if (entrega === 'envio') lineas.push('*Envío:* Sin cargo);
         lineas.push('*TOTAL ESTIMADO:* ' + formatoMoneda(totalFinal));
         if (items.some(item => item.selection_details?.pending_weighing)) {
             lineas.push('');
