@@ -1129,6 +1129,9 @@
           if(editingOrderId)throw new Error("No se puede cambiar el cliente desde la edición de un pedido.");
           const name=$("manualCustomerName").value.trim(),phone=$("manualCustomerPhone").value.trim();
           if(!name||!phone)throw new Error("Completá el nombre y el teléfono del cliente.");
+          const {data:duplicate,error:duplicateError}=await db.rpc("customer_duplicate_exists",{p_name:name,p_phone:phone});
+          if(duplicateError)throw duplicateError;
+          if(duplicate)throw new Error("Ya existe un cliente con ese nombre y teléfono. Buscalo en la lista y seleccionalo para evitar duplicados.");
           const payload={name,phone,email:$("manualCustomerEmail").value.trim()||null,address:$("manualCustomerAddress").value.trim()||null,customer_type:$("manualCustomerType").value,created_by:userId};
           const created=await db.from("customers").insert(payload).select("id,name,phone,email,address,customer_type,notes").single();
           if(created.error)throw created.error;
@@ -1628,6 +1631,7 @@
       document.querySelectorAll("[data-admin-only]").forEach(el=>el.classList.toggle("hidden",!admin));
       $("openRouteButton").classList.toggle("hidden",!admin);
       $("saveOrderStatus").classList.toggle("hidden",!admin);
+      document.querySelector(".order-status-controls").classList.toggle("hidden",!admin);
       $("editOrderButton").classList.toggle("hidden",!admin);
       $("printRouteButton").classList.toggle("hidden",!admin);
       $("routePanel").classList.add("hidden");
