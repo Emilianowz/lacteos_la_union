@@ -1,8 +1,6 @@
 -- Lácteos La Unión: soporte para vendedores y administración de usuarios.
 -- Ejecutar una sola vez en Supabase SQL Editor.
 
-create extension if not exists unaccent;
-
 alter table public.profiles
   add column if not exists email text;
 
@@ -57,8 +55,8 @@ as $$
   select exists (
     select 1
     from public.customers c
-    where lower(regexp_replace(trim(unaccent(coalesce(c.name, ''))), '[[:space:]]+', ' ', 'g'))
-        = lower(regexp_replace(trim(unaccent(coalesce(p_name, ''))), '[[:space:]]+', ' ', 'g'))
+    where lower(regexp_replace(trim(coalesce(c.name, '')), '[[:space:]]+', ' ', 'g'))
+        = lower(regexp_replace(trim(coalesce(p_name, '')), '[[:space:]]+', ' ', 'g'))
       and regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g')
         = regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g')
   );
