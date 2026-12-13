@@ -820,11 +820,11 @@
         
         <div class="form-group">
             <label>Nombre y Apellido *</label>
-            <input type="text" id="nombre" oninput="invalidarValidacionComercio()">
+            <input type="text" id="nombre" oninput="invalidarValidacionComercio(); invalidarCotizacionEnvio()">
         </div>
         <div class="form-group">
             <label>Teléfono *</label>
-            <input type="tel" id="telefono" oninput="invalidarValidacionComercio()">
+            <input type="tel" id="telefono" oninput="invalidarValidacionComercio(); invalidarCotizacionEnvio()">
         </div>
         <div class="form-group">
             <label>Tipo de cliente *</label>
@@ -834,8 +834,6 @@
             </select>
         </div>
         <div class="form-group" id="campoDomicilioComercio" hidden>
-            <label for="domicilioComercio">Domicilio registrado del comercio *</label>
-            <input type="text" id="domicilioComercio" placeholder="Ingresá el domicilio registrado" autocomplete="street-address" oninput="invalidarValidacionComercio()">
             <button type="button" class="btn-wsp" id="btnValidarComercio" onclick="validarComercio()" style="margin-top:8px;">Validar comercio</button>
             <div id="estadoValidacionComercio" style="margin-top:8px;font-size:14px;"></div>
         </div>
@@ -851,13 +849,7 @@
             </select>
         </div>
         <div class="form-group" id="campoDomicilio" hidden>
-            <label for="localidadEntrega">Localidad de entrega *</label>
-            <select id="localidadEntrega" onchange="invalidarCotizacionEnvio()">
-                <option value="San Lorenzo" selected>San Lorenzo</option>
-            </select>
-            <label for="domicilio" style="display:block;margin-top:10px;">Calle y altura *</label>
-            <input type="text" id="domicilio" placeholder="Ingresá calle y número" autocomplete="street-address" oninput="invalidarCotizacionEnvio()" onblur="cotizarEnvio()">
-            <div id="estadoCotizacionEnvio" style="margin-top:6px;font-size:13px;color:#555;">El costo se calcula según el recorrido por calles desde Santiago del Estero 1047.</div>
+            <div id="estadoCotizacionEnvio" style="margin-top:6px;font-size:13px;color:#555;">El domicilio se tomará de la ficha del cliente registrado.</div>
         </div>
         <div class="form-group">
             <label>Método de pago *</label>
@@ -874,10 +866,6 @@
             <div class="res-total">
                 <span>Subtotal (productos fijos):</span>
                 <span id="res-subtotal">$ 0,00</span>
-            </div>
-            <div class="res-total" id="fila-descuento" hidden>
-                <span>Descuento comercio (5%):</span>
-                <span id="res-descuento">-$ 0,00</span>
             </div>
             <div class="res-total" id="fila-envio" hidden>
                 <span>Envío:</span>
@@ -1178,11 +1166,10 @@ function actualizarTipoCliente() {
 async function validarComercio() {
     const nombre = document.getElementById('nombre').value.trim();
     const telefono = document.getElementById('telefono').value.trim();
-    const domicilio = document.getElementById('domicilioComercio').value.trim();
     const estado = document.getElementById('estadoValidacionComercio');
     const boton = document.getElementById('btnValidarComercio');
-    if (!nombre || !telefono || !domicilio) {
-        mostrarAviso('Para validar el comercio, completá nombre, teléfono y domicilio registrado.');
+    if (!nombre || !telefono) {
+        mostrarAviso('Para validar el comercio, completá nombre y teléfono registrados.');
         return;
     }
     boton.disabled = true;
@@ -1192,12 +1179,12 @@ async function validarComercio() {
         const respuesta = await fetch('https://mcldznfvurasijsmjrnp.supabase.co/functions/v1/create-public-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'apikey': 'sb_publishable_vTVzeA7myrdRD1mwFNH8Eg_jWATzNRF' },
-            body: JSON.stringify({ action: 'validate_commerce', customer_type: 'comercio', customer_name: nombre, customer_phone: telefono, customer_address: domicilio })
+            body: JSON.stringify({ action: 'validate_commerce', customer_type: 'comercio', customer_name: nombre, customer_phone: telefono })
         });
         const resultado = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok || !resultado.authorized) throw new Error(resultado.error || 'Los datos no coinciden con un comercio habilitado.');
         comercioValidado = true;
-        estado.textContent = '✓ Comercio validado: 5% de descuento y envío gratis.';
+        estado.textContent = '✓ Comercio validado: envío sin cargo.';
         estado.style.color = '#16803c';
         actualizarResumen();
     } catch (error) {
@@ -1224,11 +1211,12 @@ function invalidarCotizacionEnvio() {
 
 async function cotizarEnvio() {
     const entrega = document.getElementById('entrega').value;
-    const domicilio = document.getElementById('domicilio').value.trim();
+    const nombre = document.getElementById('nombre').value.trim();
+    const telefono = document.getElementById('telefono').value.trim();
     const estado = document.getElementById('estadoCotizacionEnvio');
-    const esComercio = comercioValidado && document.getElementById('tipoCliente').value === 'comercio';
-    if (entrega !== 'envio' || esComercio || !domicilio) return;
-    if (cotizacionEnvio !== null && domicilioCotizado === domicilio) return;
+    if (entrega !== 'envio' || !nombre || !telefono) return;
+    const claveCliente = nombre + '|' + telefono;
+    if (cotizacionEnvio !== null && domicilioCotizado === claveCliente) return;
     if (cotizandoEnvio) return;
     cotizandoEnvio = true;
     if (estado) estado.textContent = 'Calculando recorrido por calles…';
@@ -1236,13 +1224,13 @@ async function cotizarEnvio() {
         const respuesta = await fetch('https://mcldznfvurasijsmjrnp.supabase.co/functions/v1/create-public-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'apikey': 'sb_publishable_vTVzeA7myrdRD1mwFNH8Eg_jWATzNRF' },
-            body: JSON.stringify({ action: 'quote_delivery', delivery_type: 'envio', delivery_address: domicilio, delivery_locality: document.getElementById('localidadEntrega').value })
+            body: JSON.stringify({ action: 'quote_delivery', delivery_type: 'envio', customer_name: nombre, customer_phone: telefono })
         });
         const resultado = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok || !resultado.ok) throw new Error(resultado.error || 'No pudimos calcular el envío.');
         cotizacionEnvio = Number(resultado.delivery_fee);
-        domicilioCotizado = domicilio;
-        if (estado) estado.textContent = `Distancia por calles: ${(resultado.distance_meters / 1000).toFixed(2).replace('.', ',')} km · Envío: ${formatoMoneda(cotizacionEnvio)}`;
+        domicilioCotizado = claveCliente;
+        if (estado) estado.textContent = `Domicilio registrado: ${resultado.delivery_address} · Distancia: ${(resultado.distance_meters / 1000).toFixed(2).replace('.', ',')} km · Envío: ${formatoMoneda(cotizacionEnvio)}`;
     } catch (error) {
         cotizacionEnvio = null;
         domicilioCotizado = '';
@@ -1256,12 +1244,13 @@ async function cotizarEnvio() {
 function actualizarEntrega() {
     const esEnvio = document.getElementById('entrega').value === 'envio';
     const campoDomicilio = document.getElementById('campoDomicilio');
-    const domicilio = document.getElementById('domicilio');
     const filaEnvio = document.getElementById('fila-envio');
 
     campoDomicilio.hidden = !esEnvio;
-    domicilio.required = esEnvio;
     filaEnvio.hidden = !esEnvio;
+    cotizacionEnvio = null;
+    domicilioCotizado = '';
+    if (esEnvio) cotizarEnvio();
 
     actualizarResumen();
 }
@@ -1273,8 +1262,8 @@ function actualizarResumen() {
     
     let subtotal = calcularTotal();
     const esComercio = comercioValidado && document.getElementById('tipoCliente').value === 'comercio';
-    const descuento = esComercio ? Number((subtotal * 0.05).toFixed(2)) : 0;
-    let totalFinal = subtotal - descuento;
+    const descuento = 0;
+    let totalFinal = subtotal;
     
     const hayQuesosBlandos = Object.keys(seleccionesPeso).length > 0 || Object.keys(seleccionesPorcion).length > 0 || Object.values(cantidadesPeso).some(v => v > 0);
     
@@ -1346,15 +1335,12 @@ function actualizarResumen() {
     });
     
     const filaEnvio = document.getElementById('fila-envio');
-    const filaDescuento = document.getElementById('fila-descuento');
     const esEnvio = entrega === 'envio';
     const costoEnvio = esEnvio && !esComercio ? (cotizacionEnvio ?? 0) : 0;
-    filaEnvio.hidden = !esEnvio || esComercio;
-    if (esEnvio && !esComercio && cotizacionEnvio === null) {
-        document.getElementById('res-envio').textContent = 'A calcular';
+    filaEnvio.hidden = !esEnvio;
+    if (esEnvio && cotizacionEnvio === null) {
+        document.getElementById('res-envio').textContent = esComercio ? 'Sin cargo' : 'A calcular';
     }
-    filaDescuento.hidden = !esComercio;
-    document.getElementById('res-descuento').textContent = '-' + formatoMoneda(descuento);
     document.getElementById('res-envio').textContent = formatoMoneda(costoEnvio);
     totalFinal += costoEnvio;
     
@@ -1462,31 +1448,21 @@ async function enviarWhatsApp() {
     const nombre = document.getElementById('nombre').value.trim();
     const telefono = document.getElementById('telefono').value.trim();
     const entrega = document.getElementById('entrega').value;
-    const domicilio = document.getElementById('domicilio').value.trim();
     const pago = document.getElementById('pago').value;
     const tipoCliente = document.getElementById('tipoCliente').value;
-    const domicilioComercio = document.getElementById('domicilioComercio').value.trim();
 
     if (!nombre || !telefono) {
         mostrarAviso('Por favor, completá tu nombre y teléfono.');
         return;
     }
-    if (tipoCliente === 'comercio' && (!comercioValidado || !domicilioComercio)) {
-        mostrarAviso('Validá el comercio con el nombre, teléfono y domicilio registrados, o elegí Particular.');
+    if (tipoCliente === 'comercio' && !comercioValidado) {
+        mostrarAviso('Validá el comercio con el nombre y teléfono registrados, o elegí Particular.');
         return;
     }
-    if (entrega === 'envio' && !domicilio) {
-        document.getElementById('campoDomicilio').hidden = false;
-        document.getElementById('domicilio').required = true;
-        document.getElementById('domicilio').focus();
-        mostrarAviso('Ingresá tu domicilio para el envío.');
-        return;
-    }
-
-    if (entrega === 'envio' && !(comercioValidado && tipoCliente === 'comercio')) {
+    if (entrega === 'envio') {
         await cotizarEnvio();
-        if (cotizacionEnvio === null || domicilioCotizado !== domicilio) {
-            mostrarAviso('No pudimos calcular el costo del envío. Revisá el domicilio e intentá nuevamente.');
+        if (cotizacionEnvio === null || domicilioCotizado !== nombre + '|' + telefono) {
+            mostrarAviso('No pudimos obtener el domicilio registrado o calcular el envío. Verificá que el cliente esté registrado y que sus datos sean correctos.');
             return;
         }
     }
@@ -1509,10 +1485,7 @@ async function enviarWhatsApp() {
                 customer_name: nombre,
                 customer_phone: telefono,
                 customer_type: tipoCliente,
-                customer_address: tipoCliente === 'comercio' ? domicilioComercio : null,
                 delivery_type: entrega,
-                delivery_address: entrega === 'envio' ? domicilio : null,
-                delivery_locality: entrega === 'envio' ? document.getElementById('localidadEntrega').value : null,
                 payment_method: pago,
                 items
             })
@@ -1524,9 +1497,9 @@ async function enviarWhatsApp() {
 
         const subtotal = calcularTotal();
         const esComercio = comercioValidado && tipoCliente === 'comercio';
-        const descuento = esComercio ? Number((subtotal * 0.05).toFixed(2)) : 0;
+        const descuento = 0;
         const costoEnvio = entrega === 'envio' && !esComercio ? (cotizacionEnvio ?? 0) : 0;
-        const totalFinal = subtotal - descuento + costoEnvio;
+        const totalFinal = subtotal + costoEnvio;
         const pagoTexto = pago === 'efectivo' ? 'Efectivo' : pago === 'transferencia' ? 'Transferencia' : 'Débito';
 
         const lineas = [
@@ -1539,7 +1512,7 @@ async function enviarWhatsApp() {
             '',
             '*ENTREGA*',
             entrega === 'envio'
-                ? 'Envío a domicilio: ' + domicilio + ', ' + document.getElementById('localidadEntrega').value
+                ? 'Envío al domicilio registrado del cliente'
                 : 'Retiro en Santiago del Estero 1047',
             '*Forma de pago:* ' + pagoTexto,
             '',
@@ -1563,7 +1536,6 @@ async function enviarWhatsApp() {
 
         lineas.push('');
         lineas.push('*Subtotal de productos:* ' + formatoMoneda(subtotal));
-        if (esComercio) lineas.push('*Descuento comercio (5%):* -' + formatoMoneda(descuento));
         if (entrega === 'envio') lineas.push('*Envío:* ' + (esComercio ? 'Sin cargo' : formatoMoneda(costoEnvio)));
         lineas.push('*TOTAL ESTIMADO:* ' + formatoMoneda(totalFinal));
         if (items.some(item => item.selection_details?.pending_weighing)) {
