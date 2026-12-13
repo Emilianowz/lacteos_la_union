@@ -70,35 +70,6 @@ Deno.serve(async (req: Request) => {
       };
     });
 
-    const mapsKey = Deno.env.get("GOOGLE_MAPS_API_KEY");
-    const getDeliveryDistance = async (destination: string, destinationLocality: string): Promise<number> => {
-      if (!mapsKey) throw new Error("Falta configurar GOOGLE_MAPS_API_KEY en Supabase.");
-      const mapsResponse = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": mapsKey,
-          "X-Goog-FieldMask": "routes.distanceMeters",
-        },
-        body: JSON.stringify({
-          origin: { address: "Santiago del Estero 1047, San Lorenzo, Santa Fe, Argentina" },
-          destination: { address: `${destination}, ${destinationLocality}, Santa Fe, Argentina` },
-          travelMode: "DRIVE",
-          routingPreference: "TRAFFIC_UNAWARE",
-        }),
-      });
-      const mapsData = await mapsResponse.json().catch(() => ({}));
-      if (!mapsResponse.ok) {
-        console.error("Google Routes API:", mapsData);
-        throw new Error("No pudimos ubicar el domicilio o calcular el recorrido. Revisá la dirección.");
-      }
-      const meters = Number(mapsData?.routes?.[0]?.distanceMeters);
-      if (!Number.isFinite(meters) || meters <= 0) {
-        throw new Error("Google Maps no encontró un recorrido válido para ese domicilio.");
-      }
-      return meters;
-    };
-
     const subtotal = cleanItems.reduce((sum, item) => sum + (item.line_total ?? 0), 0);
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -133,9 +104,7 @@ Deno.serve(async (req: Request) => {
     if (isQuoteRequest) {
       if (deliveryType !== "envio") return json(400, { error: "El pedido no requiere envío." });
       const registeredAddress = String(matchedCustomer.address).trim();
-      const distanceMeters = isBusiness ? 0 : await getDeliveryDistance(registeredAddress, "San Lorenzo");
-      const deliveryFee = isBusiness ? 0 : Math.ceil(distanceMeters / 500) * 400;
-      return json(200, { ok: true, delivery_address: registeredAddress, distance_meters: distanceMeters, delivery_fee: deliveryFee });
+      return json(200, { ok: true, delivery_address: registeredAddress, delivery_fee: 0 });
     }
 
     const productIds = [...new Set(cleanItems.flatMap((item) => item.product_id ? [item.product_id] : []))];
@@ -143,9 +112,7 @@ Deno.serve(async (req: Request) => {
     const discountPercent = 0;
     const discountAmount = 0;
     const registeredAddress = deliveryType === "envio" ? String(matchedCustomer?.address || "").trim() : "";
-    const deliveryDistance = deliveryType === "envio" && !isBusiness
-      ? await getDeliveryDistance(registeredAddress, "San Lorenzo") : 0;
-    const deliveryFee = isBusiness || deliveryType !== "envio" ? 0 : Math.ceil(deliveryDistance / 500) * 400;
+    const deliveryFee = 0;
     const { data: order, error: orderError } = await db.from("orders").insert({
       customer_id: customerId,
       customer_name: name,
