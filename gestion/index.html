@@ -146,7 +146,7 @@
 
     <section id="app" class="hidden">
       <div class="panel">
-        <div class="row"><div><h2>Panel de administración</h2><p class="sub" id="welcome" style="margin:4px 0 0"></p></div><button id="logout" class="secondary" type="button">Salir</button></div>
+        <div class="row"><div><h2 id="panelTitle">Gestión</h2><p class="sub" id="welcome" style="margin:4px 0 0"></p></div><button id="logout" class="secondary" type="button">Salir</button></div>
         <div id="statusMessage" class="message hidden" role="status"></div>
         <div class="stats">
           <div class="stat"><strong id="ordersCount">—</strong><span>Pedidos registrados</span></div>
@@ -157,8 +157,8 @@
       <nav class="nav" aria-label="Secciones">
         <button type="button" class="active" data-tab="dashboard">Resumen</button>
         <button type="button" data-tab="orders">Pedidos</button>
-        <button type="button" data-tab="purchases">Compras</button>
-        <button type="button" data-tab="products">Catálogo</button>
+        <button type="button" data-tab="purchases" data-admin-only>Compras</button>
+        <button type="button" data-tab="products" data-admin-only>Catálogo</button>
         <button type="button" data-tab="customers">Clientes</button>
       </nav>
       <section id="dashboardTab" class="panel">
@@ -363,6 +363,10 @@
         el.append(left,actions); target.append(el);
       });
     }
+    let currentProfile = null;
+    let currentUser = null;
+    const isAdmin = () => currentProfile?.role === "admin" && currentProfile?.active === true;
+    const isSeller = () => currentProfile?.role === "seller" && currentProfile?.active === true;
     let productsCache = [];
     let ordersCache = [];
     let selectedOrder = null;
@@ -492,7 +496,7 @@
     }
     function renderRouteBuilder() {
       const candidates=$("routeCandidates");candidates.innerHTML="";
-      const available=ordersCache.filter(o=>o.delivery_type==="envio"&&o.status!=="pedido_entregado");
+      const available=ordersCache.filter(o=>isAdmin()&&o.delivery_type==="envio"&&o.status!=="pedido_entregado");
       if(!available.length)candidates.innerHTML='<p class="muted">No hay pedidos pendientes de entrega a domicilio.</p>';
       else available.forEach(order=>{
         const label=document.createElement("label");label.className="route-candidate";
@@ -750,7 +754,7 @@
       renderProducts();
       renderCustomers();
       if(!$("purchaseDate").value) $("purchaseDate").value=localDateInput(new Date());
-      await loadPurchaseList();
+      if(isAdmin()) await loadPurchaseList();
       $("statusMessage").className="message hidden";
     }
     function normalizeManualCustomerSearch(value) {
@@ -1081,6 +1085,7 @@
           orderPayload.purchase_date=targetDate;orderPayload.is_urgent=true;
         }
         if(editingOrderId) {
+          if(!isAdmin()) throw new Error("Los vendedores no pueden modificar pedidos ya registrados.");
           const {error:updateError}=await db.from("orders").update(orderPayload).eq("id",editingOrderId);
           if(updateError)throw updateError;
           const rowsToSave=manualCart.map(({display_name,display_detail,...item})=>({...item,order_id:editingOrderId}));
@@ -1124,9 +1129,10 @@
       } finally {button.disabled=false;button.textContent=editingOrderId?"Guardar cambios":"Guardar pedido";}
     }
     async function openOrderForEditing() {
-      if(!selectedOrder)return;
+      if(!isAdmin() || !selectedOrder)return;
       const order=selectedOrder;
       const {data:items,error}=await db.from("order_items").select("*").eq("order_id",order.id).order("created_at");
+      if(!isAdmin()){showMessage($("orderDetailMessage"),"Los vendedores pueden consultar sus pedidos, pero no modificarlos una vez registrados.","error");return;}
       if(error){showMessage($("orderDetailMessage"),"No se pudieron cargar los productos para editar: "+error.message,"error");return;}
       if(!items?.length){showMessage($("orderDetailMessage"),"Este pedido no tiene productos para editar. Podés agregar uno nuevo desde la carga manual.","error");return;}
       editingOrderId=order.id;editingOrderItemIds=items.map(item=>item.id);
@@ -1227,7 +1233,7 @@
             detail.textContent=description+" · "+(item.line_total===null?"Importe pendiente de pesaje":money(item.line_total));
           }
           line.append(name,detail);
-          if(item.line_total===null && (item.sale_mode_snapshot==="weight" || details.pending_weighing)) {
+          if(isAdmin() && item.line_total===null && (item.sale_mode_snapshot==="weight" || details.pending_weighing)) {
             const price=Number(findCatalogProductForOrderItem(item)?.price_per_kg);
             const weightWrap=document.createElement("div"); weightWrap.style.cssText="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:9px";
             const field=document.createElement("label"); field.style.cssText="flex:1;min-width:150px;margin:0";
@@ -1457,6 +1463,7 @@
       return byId||null;
     }
     async function saveOrderItemWeight(item,input,button) {
+      if(!isAdmin()) return;
       const weight=Number(input.value);
       if(!Number.isFinite(weight)||weight<=0) {
         showMessage($("orderDetailMessage"),"Ingresá un peso real mayor que cero, expresado en kg.","error");return;
@@ -1506,7 +1513,7 @@
       }
     }
     async function saveOrderStatus() {
-      if(!selectedOrder) return;
+      if(!isAdmin() || !selectedOrder) return;
       const button=$("saveOrderStatus"); button.disabled=true; button.textContent="Guardando…";
       const nextStatus=$("orderStatusSelect").value;
       try {
@@ -1537,13 +1544,23 @@
       }
     }
     async function openSession(session) {
-      $("login").classList.add("hidden");$("app").classList.remove("hidden");
-      const {data:profile,error}=await db.from("profiles").select("full_name,role,active").eq("id",session.user.id).single();
-      if(error || !profile || !profile.active || profile.role!=="admin") {
+      const {data:profile,error}=await db.from("profiles").select("id,full_name,role,active").eq("id",session.user.id).single();
+      if(error || !profile || !profile.active || !["admin","seller"].includes(profile.role)) {
         await db.auth.signOut();$("app").classList.add("hidden");$("login").classList.remove("hidden");
-        showMessage($("loginMessage"),"Este usuario no tiene permisos de administrador activos. Verificá el perfil en Supabase.","error");return;
+        showMessage($("loginMessage"),"Este usuario no tiene un perfil activo autorizado para ingresar a Gestión.","error");return;
       }
-      $("welcome").textContent="Sesión iniciada"+(profile.full_name?" · "+profile.full_name:"")+" · Administrador";
+      currentProfile=profile;currentUser=session.user;
+      $("login").classList.add("hidden");$("app").classList.remove("hidden");
+      const admin=isAdmin();
+      $("panelTitle").textContent=admin?"Panel de administración":"Panel de ventas";
+      $("welcome").textContent="Sesión iniciada"+(profile.full_name?" · "+profile.full_name:"")+" · "+(admin?"Administrador":"Vendedor");
+      document.querySelectorAll("[data-admin-only]").forEach(el=>el.classList.toggle("hidden",!admin));
+      $("openRouteButton").classList.toggle("hidden",!admin);
+      $("saveOrderStatus").classList.toggle("hidden",!admin);
+      $("editOrderButton").classList.toggle("hidden",!admin);
+      $("printRouteButton").classList.toggle("hidden",!admin);
+      $("routePanel").classList.add("hidden");
+      $("manualExistingCustomerTypeWrap").classList.add("hidden");
       await loadData();
     }
     $("loginForm").addEventListener("submit",async e=>{
@@ -1635,7 +1652,7 @@
     $("closeOrderDetail").addEventListener("click",()=>{
       selectedOrder=null; $("orderDetailPanel").classList.add("hidden");
     });
-    $("logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});
+    $("logout").addEventListener("click",async()=>{await db.auth.signOut();currentProfile=null;currentUser=null;location.reload();});
     $("exportProductsButton").addEventListener("click",exportProductsCsv);
     $("newProductButton").addEventListener("click",()=>openProductForm(null));
     $("cancelProductButton").addEventListener("click",closeProductForm);
@@ -1644,7 +1661,7 @@
     document.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{
       document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===btn));
       ["dashboard","orders","purchases","products","customers"].forEach(t=>$(t+"Tab").classList.toggle("hidden",t!==btn.dataset.tab));
-      if(btn.dataset.tab==="purchases")loadPurchaseList();
+      if(btn.dataset.tab==="purchases" && isAdmin())loadPurchaseList();
     }));
     db.auth.getSession().then(({data})=>{if(data.session)openSession(data.session);});
     if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
