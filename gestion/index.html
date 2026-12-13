@@ -1255,7 +1255,6 @@
       $("manualDeliveryType").value=order.delivery_type||"envio";
       $("manualDeliveryType").disabled=selectedManualCustomer()?.customer_type==="comercio";
       $("manualPayment").value=order.payment_method||"efectivo";
-      $("manualDeliveryAddress").value=order.delivery_address||selectedManualCustomer()?.address||"";
       $("manualOrderNotes").value=order.notes||"";
       manualCart=items.map(item=>{
         const details=item.selection_details||{};
