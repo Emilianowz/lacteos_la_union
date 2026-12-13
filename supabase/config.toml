@@ -1,2 +1,5 @@
 [functions.create-public-order]
 verify_jwt = false
+
+[functions.create-seller-user]
+verify_jwt = true
