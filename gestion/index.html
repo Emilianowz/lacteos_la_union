@@ -922,7 +922,7 @@
       const isNew=!$("manualNewCustomerPanel").classList.contains("hidden");
       const customer=selectedManualCustomer();
       $("manualExistingCustomerInfo").textContent="";
-      $("manualExistingCustomerTypeWrap").classList.toggle("hidden",isNew||!customer);
+      $("manualExistingCustomerTypeWrap").classList.toggle("hidden",isNew||!customer||!isAdmin());
       if(isNew) {
         $("manualDeliveryType").disabled=$("manualCustomerType").value==="comercio";
         return;
