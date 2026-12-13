@@ -1205,7 +1205,7 @@ function invalidarCotizacionEnvio() {
     cotizacionEnvio = null;
     domicilioCotizado = '';
     const estado = document.getElementById('estadoCotizacionEnvio');
-    if (estado) estado.textContent = 'Calcularemos el costo al salir del campo de domicilio.';
+    if (estado) estado.textContent = 'El domicilio se obtiene de la ficha del cliente registrado.';
     actualizarResumen();
 }
 
@@ -1230,7 +1230,9 @@ async function cotizarEnvio() {
         if (!respuesta.ok || !resultado.ok) throw new Error(resultado.error || 'No pudimos calcular el envío.');
         cotizacionEnvio = Number(resultado.delivery_fee);
         domicilioCotizado = claveCliente;
-        if (estado) estado.textContent = `Domicilio registrado: ${resultado.delivery_address} · Distancia: ${(resultado.distance_meters / 1000).toFixed(2).replace('.', ',')} km · Envío: ${formatoMoneda(cotizacionEnvio)}`;
+        if (estado) estado.textContent = cotizacionEnvio === 0
+            ? `Domicilio registrado: ${resultado.delivery_address} · Envío sin cargo.`
+            : `Domicilio registrado: ${resultado.delivery_address} · Distancia: ${(resultado.distance_meters / 1000).toFixed(2).replace('.', ',')} km · Envío: ${formatoMoneda(cotizacionEnvio)}`;
     } catch (error) {
         cotizacionEnvio = null;
         domicilioCotizado = '';
