@@ -41,3 +41,26 @@ create policy "customers_owner_update" on public.customers
 
 -- El perfil del usuario nuevo se crea automáticamente como seller.
 -- La promoción a admin sigue siendo exclusiva del administrador mediante SQL.
+
+
+-- Comprobación global de duplicados sin revelar datos de clientes ajenos.
+-- Solo devuelve true/false para la combinación de nombre y teléfono.
+create or replace function public.customer_duplicate_exists(p_name text, p_phone text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.customers c
+    where lower(regexp_replace(trim(unaccent(coalesce(c.name, ''))), '\\s+', ' ', 'g'))
+        = lower(regexp_replace(trim(unaccent(coalesce(p_name, ''))), '\\s+', ' ', 'g'))
+      and regexp_replace(coalesce(c.phone, ''), '\\D', '', 'g')
+        = regexp_replace(coalesce(p_phone, ''), '\\D', '', 'g')
+  );
+$$;
+
+revoke all on function public.customer_duplicate_exists(text, text) from public;
+grant execute on function public.customer_duplicate_exists(text, text) to authenticated;
