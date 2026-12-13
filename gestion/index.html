@@ -392,7 +392,7 @@
     let editingOrderItemIds = [];
     let editingGuestCustomer = null;
     let routeOrderIds = [];
-    const DELIVERY_FEE_PARTICULAR = 1500;
+    const DELIVERY_FEE_PARTICULAR = 0;
 
     function updatePriceFields() {
       const mode = $("productMode").value;
@@ -1134,7 +1134,7 @@
       const type=isNew?$("manualCustomerType").value:customer?.customer_type||"particular";
       const delivery=$("manualDeliveryType").value;
       const isBusiness=type==="comercio";
-      const fee=delivery==="envio" && !isBusiness?DELIVERY_FEE_PARTICULAR:0;
+      const fee=0;
       $("manualSubtotal").textContent="Subtotal: "+manualPrice(subtotal)+(manualCart.some(i=>i.line_total===null)?" + productos pendientes de pesaje":"");
       $("manualDeliveryFee").textContent=delivery==="envio"?(fee===0?"Envío a domicilio sin cargo.":"Costo de envío: "+manualPrice(fee)):"Retiro en el local: sin cargo.";
       $("manualGrandTotal").textContent="Total estimado: "+manualPrice(subtotal+fee);
@@ -1168,7 +1168,7 @@
         const subtotal=manualCart.reduce((sum,item)=>sum+(item.line_total===null?0:Number(item.line_total)),0);
         const discountPercent=0;
         const discountAmount=0;
-        const deliveryFee=delivery==="envio"&&!isBusiness?DELIVERY_FEE_PARTICULAR:0;
+        const deliveryFee=0;
         const orderPayload={
           customer_id:customer.id||null,customer_name:customer.name,customer_phone:customer.phone,customer_email:customer.email||null,
           delivery_type:delivery,delivery_address:delivery==="envio"?address:null,payment_method:$("manualPayment").value,
