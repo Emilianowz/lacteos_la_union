@@ -28,6 +28,14 @@
     .message{padding:12px;border-radius:10px;background:#fff4df;color:#714b00;font-size:14px;margin-top:13px;white-space:pre-wrap}
     .message.error{background:#fff0ef;color:#922d27}.message.ok{background:#eaf7ef;color:#21613a}
     .hidden{display:none!important}
+    .main-menu{display:grid;grid-template-columns:1fr;gap:12px;margin:0 0 16px}
+    .main-menu button{display:flex;align-items:center;gap:14px;width:100%;min-height:78px;padding:16px;text-align:left;background:#fff;color:#173c5c;border:1px solid #dce5ec;border-radius:14px;box-shadow:0 3px 12px #193b580d}
+    .main-menu .menu-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:#eaf2fa;font-size:23px;flex:0 0 auto}
+    .main-menu strong{display:block;font-size:16px}.main-menu small{display:block;color:#657789;font-size:12px;font-weight:400;margin-top:4px;line-height:1.35}
+    .menu-back{margin:0 0 12px}.admin-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .admin-shortcuts button{min-height:70px;background:#f3f7fa;color:#173c5c;border:1px solid #dce5ec;text-align:left}
+    .admin-shortcuts button small{display:block;color:#657789;font-size:11px;font-weight:400;margin-top:4px}
+    @media(min-width:560px){.main-menu{grid-template-columns:repeat(3,minmax(0,1fr))}.main-menu button{min-height:125px;display:block}.main-menu .menu-icon{margin-bottom:10px}}
     .nav{display:flex;gap:8px;overflow:auto;margin-bottom:15px}
     .nav button{white-space:nowrap;background:#e2eaf1;color:#25445f;padding:10px 13px}
     .nav button.active{background:#164d7b;color:#fff}
@@ -154,13 +162,31 @@
           <div class="stat"><strong id="categoriesCount">—</strong><span>Categorías activas</span></div>
         </div>
       </div>
-      <nav class="nav" aria-label="Secciones">
-        <button type="button" class="active" data-tab="dashboard">Resumen</button>
-        <button type="button" data-tab="orders">Pedidos</button>
-        <button type="button" data-tab="purchases" data-admin-only>Compras</button>
-        <button type="button" data-tab="products" data-admin-only>Catálogo</button>
-        <button type="button" data-tab="users" data-admin-only>Usuarios</button>
-        <button type="button" data-tab="customers">Clientes</button>
+      <section id="mainMenu" class="main-menu" aria-label="Menú principal">
+        <button type="button" data-main-menu="orders"><span class="menu-icon">🛒</span><span><strong>Pedidos</strong><small>Cargar pedidos y consultar entregas.</small></span></button>
+        <button type="button" data-main-menu="management"><span class="menu-icon">📋</span><span><strong>Gestión</strong><small>Productos, clientes, compras y usuarios.</small></span></button>
+        <button type="button" data-main-menu="administration"><span class="menu-icon">💼</span><span><strong>Administración</strong><small>Resumen, caja, cobros, pagos y gastos.</small></span></button>
+      </section>
+      <section id="administrationMenu" class="panel hidden">
+        <button type="button" class="secondary menu-back" data-back-menu>← Menú principal</button>
+        <h2>Administración</h2><p class="sub">Accesos del área administrativa. Estas herramientas se incorporarán por etapas.</p>
+        <div class="admin-shortcuts">
+          <button type="button" disabled>Resumen financiero<small>Ingresos, egresos y saldos</small></button>
+          <button type="button" disabled>Caja y bancos<small>Efectivo y transferencias</small></button>
+          <button type="button" disabled>Cobros<small>Cuentas por cobrar</small></button>
+          <button type="button" disabled>Pagos<small>Cuentas por pagar</small></button>
+          <button type="button" disabled>Gastos<small>Servicios y gastos del negocio</small></button>
+          <button type="button" disabled>Informes<small>Costos y rentabilidad</small></button>
+        </div>
+      </section>
+      <button id="backToMainMenu" type="button" class="secondary menu-back hidden">← Menú principal</button>
+      <nav class="nav hidden" id="sectionNav" aria-label="Secciones">
+        <button type="button" class="active" data-tab="dashboard" data-group="management">Resumen</button>
+        <button type="button" data-tab="orders" data-group="orders">Pedidos</button>
+        <button type="button" data-tab="purchases" data-admin-only data-group="management">Compras</button>
+        <button type="button" data-tab="products" data-admin-only data-group="management">Catálogo</button>
+        <button type="button" data-tab="users" data-admin-only data-group="management">Usuarios</button>
+        <button type="button" data-tab="customers" data-group="management">Clientes</button>
       </nav>
       <section id="usersTab" class="panel hidden">
         <h2>Usuarios</h2>
@@ -1666,6 +1692,9 @@
       $("printRouteButton").classList.toggle("hidden",!admin);
       $("routePanel").classList.add("hidden");
       $("manualExistingCustomerTypeWrap").classList.add("hidden");
+      $("mainMenu").classList.remove("hidden");$("administrationMenu").classList.add("hidden");
+      $("sectionNav").classList.add("hidden");$("backToMainMenu").classList.add("hidden");
+      ["dashboard","orders","purchases","products","customers","users"].forEach(t=>$(t+"Tab").classList.add("hidden"));
       await loadData();
     }
     $("loginForm").addEventListener("submit",async e=>{
@@ -1763,11 +1792,27 @@
     $("cancelProductButton").addEventListener("click",closeProductForm);
     $("productMode").addEventListener("change",updatePriceFields);
     $("productForm").addEventListener("submit",saveProduct);
+    function openSectionGroup(group){
+      $("mainMenu").classList.add("hidden");$("administrationMenu").classList.add("hidden");
+      $("sectionNav").classList.remove("hidden");$("backToMainMenu").classList.remove("hidden");
+      document.querySelectorAll("[data-tab]").forEach(btn=>btn.classList.toggle("hidden",btn.dataset.group!==group||(btn.hasAttribute("data-admin-only")&&!isAdmin())));
+      const first=document.querySelector('[data-tab][data-group="'+group+'"]:not(.hidden)');if(first)first.click();
+    }
+    document.querySelectorAll("[data-main-menu]").forEach(btn=>btn.addEventListener("click",()=>{
+      const group=btn.dataset.mainMenu;
+      if(group==="administration"){$("mainMenu").classList.add("hidden");$("sectionNav").classList.add("hidden");$("backToMainMenu").classList.add("hidden");$("administrationMenu").classList.remove("hidden");}
+      else openSectionGroup(group);
+    }));
+    document.querySelectorAll("[data-back-menu],#backToMainMenu").forEach(btn=>btn.addEventListener("click",()=>{
+      $("mainMenu").classList.remove("hidden");$("administrationMenu").classList.add("hidden");$("sectionNav").classList.add("hidden");$("backToMainMenu").classList.add("hidden");
+      ["dashboard","orders","purchases","products","customers","users"].forEach(t=>$(t+"Tab").classList.add("hidden"));
+    }));
     document.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{
+      if(btn.classList.contains("hidden"))return;
       document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===btn));
       ["dashboard","orders","purchases","products","customers","users"].forEach(t=>$(t+"Tab").classList.toggle("hidden",t!==btn.dataset.tab));
-      if(btn.dataset.tab==="purchases" && isAdmin())loadPurchaseList();
-      if(btn.dataset.tab==="users" && isAdmin())loadUsers();
+      if(btn.dataset.tab==="purchases"&&isAdmin())loadPurchaseList();
+      if(btn.dataset.tab==="users"&&isAdmin())loadUsers();
     }));
     db.auth.getSession().then(({data})=>{if(data.session)openSession(data.session);});
     if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
