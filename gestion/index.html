@@ -383,6 +383,7 @@
     <section id="orderTicketPrint" aria-hidden="true"></section>
     <section id="purchasePrintView" aria-label="Vista de impresión de compras"></section>
   </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     // Estas credenciales son públicas para el cliente. La seguridad depende de RLS;
@@ -1440,13 +1441,48 @@
     }
     function generatePurchasePdf(){
       const day=$("purchaseDate").value,cat=PURCHASE_CATEGORIES[purchaseCategory],rows=purchaseGroupedRows();
-      const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-      const body=rows.length?rows.map(r=>"<tr><td>"+esc(r.name)+(r.label?"<small>"+esc(r.label)+"</small>":"")+"</td><td>"+(r.pending?"A confirmar":esc(r.qty.toLocaleString("es-AR",{maximumFractionDigits:3})+" "+r.unit))+"</td></tr>").join(""):'<tr><td colspan="2">No hay productos para esta categoría y jornada.</td></tr>';
-      const view=$("purchasePrintView");
-      view.innerHTML='<div class="purchase-print-actions"><button id="backToPurchases" type="button" class="secondary">← Volver a la lista de compras</button><button id="printPurchaseList" type="button">Imprimir / Guardar como PDF</button></div><div class="purchase-print-content"><h2>Lácteos La Unión · '+esc(cat.name)+'</h2><p>Lista de compra · Jornada '+esc(day)+'</p><table><thead><tr><th>Producto</th><th>Cantidad / presentación</th></tr></thead><tbody>'+body+'</tbody></table></div>';
-      view.classList.add("active");
-      $("backToPurchases").addEventListener("click",()=>view.classList.remove("active"));
-      $("printPurchaseList").addEventListener("click",()=>window.print());
+      const PdfConstructor=window.jspdf?.jsPDF;
+      if(!PdfConstructor){
+        showMessage($("purchaseListMessage"),"No se pudo cargar el generador de PDF. Revisá la conexión a internet y volvé a intentar.","error");
+        return;
+      }
+      try{
+        const doc=new PdfConstructor({orientation:"portrait",unit:"mm",format:"a4"});
+        const pageWidth=doc.internal.pageSize.getWidth(),pageHeight=doc.internal.pageSize.getHeight();
+        const left=15,right=15,productWidth=pageWidth-left-right-58,qtyX=pageWidth-right-55,qtyWidth=55;
+        let y=20;
+        const drawHeader=()=>{
+          doc.setFont("helvetica","bold");doc.setFontSize(17);doc.text("Lacteos La Union",left,y);
+          y+=8;doc.setFontSize(13);doc.text("Lista de compra - "+String(cat.name||""),left,y);
+          y+=7;doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("Jornada: "+String(day||""),left,y);
+          y+=9;doc.setFont("helvetica","bold");doc.setFontSize(10);
+          doc.text("Producto",left,y);doc.text("Cantidad / presentacion",qtyX,y);
+          y+=3;doc.line(left,y,pageWidth-right,y);y+=6;
+        };
+        const addPage=()=>{doc.addPage();y=20;drawHeader();};
+        drawHeader();
+        if(!rows.length){
+          doc.setFont("helvetica","normal");doc.text("No hay productos para esta categoria y jornada.",left,y);
+        }else{
+          rows.forEach(row=>{
+            const productText=String(row.name||"")+(row.label?" - "+String(row.label):"");
+            const quantityText=row.pending?"A confirmar":row.qty.toLocaleString("es-AR",{maximumFractionDigits:3})+" "+String(row.unit||"");
+            doc.setFont("helvetica","normal");doc.setFontSize(10);
+            const productLines=doc.splitTextToSize(productText,productWidth);
+            const qtyLines=doc.splitTextToSize(quantityText,qtyWidth);
+            const lineCount=Math.max(productLines.length,qtyLines.length);
+            const rowHeight=Math.max(7,lineCount*5+3);
+            if(y+rowHeight>pageHeight-18)addPage();
+            doc.text(productLines,left,y);
+            doc.text(qtyLines,qtyX,y);
+            y+=rowHeight;doc.setDrawColor(220,228,235);doc.line(left,y-2,pageWidth-right,y-2);
+          });
+        }
+        const safeCategory=String(cat.name||"compras").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+        doc.save("lista-compra-"+safeCategory+"-"+(day||"fecha")+".pdf");
+      }catch(error){
+        showMessage($("purchaseListMessage"),"No se pudo generar el PDF: "+(error.message||"error desconocido"),"error");
+      }
     }
     function escapeTicketHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
