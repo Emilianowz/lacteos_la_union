@@ -307,7 +307,7 @@
       </section>
       <section id="purchasesTab" class="panel hidden">
         <h2>Compras a proveedores</h2><p class="sub">Resumen de todos los pedidos de la jornada, sin importar su estado. Snacks Crunch queda excluido.</p>
-        <div class="manual-row"><div><label for="purchaseDate">Jornada de compra</label><input id="purchaseDate" type="date"></div><div><label>Estado de la lista</label><div id="purchaseListStatus" class="field-help">Seleccioná una fecha.</div></div></div>
+        <div class="manual-row"><div><label for="purchaseDate">Jornada de compra</label><input id="purchaseDate" type="date"><div class="nav purchase-date-shortcuts"><button type="button" data-purchase-shortcut="today">Hoy</button><button type="button" data-purchase-shortcut="yesterday">Ayer</button></div></div><div><label>Estado de la lista</label><div id="purchaseListStatus" class="field-help">Seleccioná una fecha.</div></div></div>
         <div class="nav"><button type="button" class="active" data-purchase-category="moriconi">Chacinados Moriconi</button><button type="button" data-purchase-category="quesos">Quesos Don Angel</button></div>
         <div class="row"><h3 id="purchaseCategoryTitle">Chacinados Moriconi</h3><button id="purchasePdfButton" type="button">📄 Generar PDF</button></div>
         <p id="purchaseListMeta" class="field-help"></p><div id="purchaseItemsList" class="list"></div><div id="purchaseListMessage" class="message hidden"></div>
@@ -819,6 +819,7 @@
       renderProducts();
       renderCustomers();
       if(!$("purchaseDate").value) $("purchaseDate").value=localDateInput(new Date());
+      syncPurchaseDateShortcuts();
       if(isAdmin()) { await loadPurchaseList(); await loadUsers(); }
       $("statusMessage").className="message hidden";
     }
@@ -1725,7 +1726,9 @@
     $("editOrderButton").addEventListener("click",openOrderForEditing);
     $("newOrderButton").addEventListener("click",()=>openManualOrder(false));
     $("urgentOrderButton").addEventListener("click",()=>openManualOrder(true));
-    $("purchaseDate").addEventListener("change",loadPurchaseList);$("purchasePdfButton").addEventListener("click",generatePurchasePdf);
+    function syncPurchaseDateShortcuts(){const today=localDateInput(new Date()),yesterday=shiftDateInput(today,-1),selected=$("purchaseDate").value;document.querySelectorAll("[data-purchase-shortcut]").forEach(btn=>btn.classList.toggle("active",(btn.dataset.purchaseShortcut==="today"&&selected===today)||(btn.dataset.purchaseShortcut==="yesterday"&&selected===yesterday)));}
+    document.querySelectorAll("[data-purchase-shortcut]").forEach(btn=>btn.addEventListener("click",()=>{$("purchaseDate").value=btn.dataset.purchaseShortcut==="today"?localDateInput(new Date()):shiftDateInput(localDateInput(new Date()),-1);syncPurchaseDateShortcuts();loadPurchaseList();}));
+    $("purchaseDate").addEventListener("change",()=>{syncPurchaseDateShortcuts();loadPurchaseList();});$("purchasePdfButton").addEventListener("click",generatePurchasePdf);
     document.querySelectorAll("[data-purchase-category]").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll("[data-purchase-category]").forEach(b=>b.classList.toggle("active",b===btn));purchaseCategory=btn.dataset.purchaseCategory;renderPurchaseCategory();}));
     $("manualCancelOrder").addEventListener("click",closeManualOrder);
     $("manualNewCustomerButton").addEventListener("click",()=>{
