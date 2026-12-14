@@ -130,6 +130,22 @@
       #orderTicketPrint .ticket-total{font-size:12px;font-weight:700}
     }
     #orderTicketPrint{display:none}
+    #purchasePrintView{display:none}
+    #purchasePrintView.active{display:block;position:fixed;inset:0;z-index:10000;overflow:auto;background:#fff;padding:20px;color:#172b3d}
+    #purchasePrintView .purchase-print-actions{display:flex;gap:10px;flex-wrap:wrap;margin:0 auto 20px;max-width:800px}
+    #purchasePrintView .purchase-print-content{max-width:800px;margin:0 auto;font:14px Arial,sans-serif}
+    #purchasePrintView h2{font-size:22px;margin:0 0 8px}
+    #purchasePrintView table{width:100%;border-collapse:collapse;margin-top:18px}
+    #purchasePrintView th,#purchasePrintView td{text-align:left;padding:10px;border-bottom:1px solid #dce5ec}
+    #purchasePrintView td:last-child,#purchasePrintView th:last-child{text-align:right}
+    #purchasePrintView small{display:block;color:#657789;margin-top:4px}
+    @media print{
+      @page{size:A4;margin:18mm}
+      body *{visibility:hidden!important}
+      #purchasePrintView,#purchasePrintView *{visibility:visible!important}
+      #purchasePrintView{display:block!important;position:absolute!important;inset:0!important;overflow:visible!important;padding:0!important}
+      #purchasePrintView .purchase-print-actions{display:none!important}
+    }
     @media(min-width:600px){main{padding-top:26px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
   </style>
 </head>
@@ -365,6 +381,7 @@
       </section>
     </section>
     <section id="orderTicketPrint" aria-hidden="true"></section>
+    <section id="purchasePrintView" aria-label="Vista de impresión de compras"></section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
@@ -1422,11 +1439,14 @@
       rows.forEach(r=>{const el=document.createElement("div");el.className="item";const left=document.createElement("div");left.className="item-main";const n=document.createElement("strong");n.textContent=r.name;const d=document.createElement("small");d.textContent=(r.label?r.label+" · ":"")+(r.pending?"Incluye cantidades pendientes de pesaje":"");left.append(n,d);const q=document.createElement("strong");q.textContent=r.pending?"A confirmar":r.qty.toLocaleString("es-AR",{maximumFractionDigits:3})+" "+r.unit;el.append(left,q);target.append(el);});
     }
     function generatePurchasePdf(){
-      const day=$("purchaseDate").value,cat=PURCHASE_CATEGORIES[purchaseCategory],rows=purchaseGroupedRows(),returnUrl=window.location.href;
+      const day=$("purchaseDate").value,cat=PURCHASE_CATEGORIES[purchaseCategory],rows=purchaseGroupedRows();
       const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-      const body=rows.map(r=>"<tr><td>"+esc(r.name)+(r.label?"<small>"+esc(r.label)+"</small>":"")+"</td><td>"+(r.pending?"A confirmar":esc(r.qty.toLocaleString("es-AR",{maximumFractionDigits:3})+" "+r.unit))+"</td></tr>").join("");
-      const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(cat.name)+'</title><style>@page{size:A4;margin:18mm}body{font:14px Arial;color:#172b3d}h1{font-size:22px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #dce5ec}td:last-child,th:last-child{text-align:right}small{display:block;color:#657789;margin-top:4px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.actions button{font:600 14px Arial;padding:11px 15px;border:0;border-radius:8px;background:#164d7b;color:white;cursor:pointer}.actions .back{background:#eaf0f5;color:#173c5c}@media print{.actions{display:none!important}}</style></head><body><div class="actions"><button id="backToPurchases" class="back" type="button">← Volver a la lista de compras</button><button id="printPurchaseList" type="button">Imprimir / Guardar como PDF</button></div><h1>Lácteos La Unión · '+esc(cat.name)+'</h1><p>Lista de compra · Jornada '+esc(day)+'</p><table><thead><tr><th>Producto</th><th>Cantidad / presentación</th></tr></thead><tbody>'+body+'</tbody></table><script>document.getElementById("backToPurchases").addEventListener("click",()=>{if(window.opener&&!window.opener.closed){window.opener.focus();window.close();}else if(window.history.length>1){window.history.back();}else{window.close();}});document.getElementById("printPurchaseList").addEventListener("click",()=>{window.focus();setTimeout(()=>window.print(),100);});<\\/script></body></html>';
-      const w=window.open("","_blank");if(!w){showMessage($("purchaseListMessage"),"El navegador bloqueó la ventana de impresión. Permití las ventanas emergentes para este sitio y volvé a intentar.","error");return;}w.document.open();w.document.write(html);w.document.close();w.focus();
+      const body=rows.length?rows.map(r=>"<tr><td>"+esc(r.name)+(r.label?"<small>"+esc(r.label)+"</small>":"")+"</td><td>"+(r.pending?"A confirmar":esc(r.qty.toLocaleString("es-AR",{maximumFractionDigits:3})+" "+r.unit))+"</td></tr>").join(""):'<tr><td colspan="2">No hay productos para esta categoría y jornada.</td></tr>';
+      const view=$("purchasePrintView");
+      view.innerHTML='<div class="purchase-print-actions"><button id="backToPurchases" type="button" class="secondary">← Volver a la lista de compras</button><button id="printPurchaseList" type="button">Imprimir / Guardar como PDF</button></div><div class="purchase-print-content"><h2>Lácteos La Unión · '+esc(cat.name)+'</h2><p>Lista de compra · Jornada '+esc(day)+'</p><table><thead><tr><th>Producto</th><th>Cantidad / presentación</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+      view.classList.add("active");
+      $("backToPurchases").addEventListener("click",()=>view.classList.remove("active"));
+      $("printPurchaseList").addEventListener("click",()=>window.print());
     }
     function escapeTicketHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
