@@ -325,7 +325,7 @@
         <h2>Compras a proveedores</h2><p class="sub">Resumen de todos los pedidos de la jornada, sin importar su estado. Snacks Crunch queda excluido.</p>
         <div class="manual-row"><div><label for="purchaseDate">Jornada de compra</label><input id="purchaseDate" type="date"><div class="nav purchase-date-shortcuts"><button type="button" data-purchase-shortcut="today">Hoy</button><button type="button" data-purchase-shortcut="yesterday">Ayer</button></div></div><div><label>Estado de la lista</label><div id="purchaseListStatus" class="field-help">Seleccioná una fecha.</div></div></div>
         <div class="nav"><button type="button" class="active" data-purchase-category="moriconi">Chacinados Moriconi</button><button type="button" data-purchase-category="quesos">Quesos Don Angel</button></div>
-        <div class="row"><h3 id="purchaseCategoryTitle">Chacinados Moriconi</h3><button id="purchasePdfButton" type="button">📄 Generar PDF</button></div>
+        <div class="row"><h3 id="purchaseCategoryTitle">Chacinados Moriconi</h3><button id="purchasePdfButton" type="button">📄 Descargar PDF</button></div>
         <p id="purchaseListMeta" class="field-help"></p><div id="purchaseItemsList" class="list"></div><div id="purchaseListMessage" class="message hidden"></div>
       </section>
       <section id="customersTab" class="panel hidden">
@@ -383,7 +383,7 @@
     <section id="orderTicketPrint" aria-hidden="true"></section>
     <section id="purchasePrintView" aria-label="Vista de impresión de compras"></section>
   </main>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     // Estas credenciales son públicas para el cliente. La seguridad depende de RLS;
@@ -1478,7 +1478,7 @@
             y+=rowHeight;doc.setDrawColor(220,228,235);doc.line(left,y-2,pageWidth-right,y-2);
           });
         }
-        const safeCategory=String(cat.name||"compras").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+        const safeCategory=String(cat.name||"compras").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
         doc.save("lista-compra-"+safeCategory+"-"+(day||"fecha")+".pdf");
       }catch(error){
         showMessage($("purchaseListMessage"),"No se pudo generar el PDF: "+(error.message||"error desconocido"),"error");
