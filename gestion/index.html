@@ -997,7 +997,7 @@
       const selectors=Array.isArray(cfg.selectors)?cfg.selectors:[];
       const wrap=document.createElement("div");wrap.className="manual-row";
       if(p.sale_mode==="unit" || (p.sale_mode==="weight" && cfg.quantity_stepper)) {
-        const box=document.createElement("div");box.innerHTML='<label for="manualProductQty">Cantidad</label><input id="manualProductQty" type="number" min="1" step="1" value="1">';
+        const box=document.createElement("div");box.innerHTML='<label for="manualProductQty">Cantidad</label><input id="manualProductQty" type="number" min="1" step="1" placeholder="Ingresá la cantidad">';
         wrap.append(box);
       } else if(p.sale_mode==="weight" && selectors.length) {
         selectors.forEach((sel,i)=>{
