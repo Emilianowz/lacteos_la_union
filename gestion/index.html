@@ -485,9 +485,9 @@
       $("productDescription").value = product?.description || "";
       $("productMode").value = product?.sale_mode === "weight" && product?.selection_config?.quantity_action === "weighted_piece" ? "weight_piece" : (product?.sale_mode || "unit");
       $("productUnit").value = productUnitLabel(product);
-      $("productPrice").value = product?.sale_price ?? product?.price ?? (product?.sale_mode === "unit" ? 0 : "");
-      $("productKgPrice").value = product?.sale_price_per_kg ?? product?.sale_price ?? product?.price_per_kg ?? "";
-      $("productHundredPrice").value = product?.sale_price_per_100g ?? product?.sale_price ?? product?.price_per_100g ?? "";
+      $("productPrice").value = product?.price ?? (product?.sale_mode === "unit" ? 0 : "");
+      $("productKgPrice").value = product?.price_per_kg ?? "";
+      $("productHundredPrice").value = product?.price_per_100g ?? "";
       $("productActive").checked = product ? !!product.active : true;
       $("productConfig").value = JSON.stringify(product?.selection_config || (product ? {} : {quantity_stepper:true,quantity_action:"unit"}), null, 2);
       fillCategoryOptions(product?.category_id || categoriesCache.find(c=>c.active)?.id);
@@ -1127,7 +1127,7 @@
       if(!item)return;
       const weight=Number(value);
       const product=findCatalogProductForOrderItem(item);
-      const pricePerKg=Number(product?.sale_price_per_kg ?? product?.sale_price ?? product?.price_per_kg);
+      const pricePerKg=Number(product?.sale_price_per_kg ?? product?.price_per_kg);
       if(value==="" || !Number.isFinite(weight) || weight<=0) {
         item.selection_details={...(item.selection_details||{}),pending_weighing:true};
         delete item.selection_details.actual_weight_kg;
@@ -1656,7 +1656,7 @@
         showMessage($("orderDetailMessage"),"Ingresá un peso real mayor que cero, expresado en kg.","error");return;
       }
       const product=findCatalogProductForOrderItem(item);
-      const pricePerKg=Number(product?.sale_price_per_kg ?? product?.sale_price ?? product?.price_per_kg);
+      const pricePerKg=Number(product?.sale_price_per_kg ?? product?.price_per_kg);
       if(!Number.isFinite(pricePerKg)||pricePerKg<=0) {
         showMessage($("orderDetailMessage"),"No se puede calcular el importe: falta configurar el precio por kg del producto en el catálogo.","error");return;
       }
