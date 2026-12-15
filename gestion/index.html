@@ -485,9 +485,9 @@
       $("productDescription").value = product?.description || "";
       $("productMode").value = product?.sale_mode === "weight" && product?.selection_config?.quantity_action === "weighted_piece" ? "weight_piece" : (product?.sale_mode || "unit");
       $("productUnit").value = productUnitLabel(product);
-      $("productPrice").value = product?.price ?? (product?.sale_mode === "unit" ? 0 : "");
-      $("productKgPrice").value = product?.price_per_kg ?? "";
-      $("productHundredPrice").value = product?.price_per_100g ?? "";
+      $("productPrice").value = product?.sale_price ?? product?.price ?? (product?.sale_mode === "unit" ? 0 : "");
+      $("productKgPrice").value = product?.sale_price_per_kg ?? product?.sale_price ?? product?.price_per_kg ?? "";
+      $("productHundredPrice").value = product?.sale_price_per_100g ?? product?.sale_price ?? product?.price_per_100g ?? "";
       $("productActive").checked = product ? !!product.active : true;
       $("productConfig").value = JSON.stringify(product?.selection_config || (product ? {} : {quantity_stepper:true,quantity_action:"unit"}), null, 2);
       fillCategoryOptions(product?.category_id || categoriesCache.find(c=>c.active)?.id);
@@ -813,7 +813,7 @@
       showMessage($("statusMessage"),"Conectado. Consultando pedidos y catálogo…");
       const [ordersRes,productsRes,categoriesRes,customersRes] = await Promise.all([
         db.from("orders").select("id,order_number,customer_name,customer_phone,customer_email,customer_id,delivery_type,delivery_address,payment_method,source,status,subtotal,discount_percent,discount_amount,delivery_fee,total,notes,created_at,purchase_date,is_urgent").order("created_at",{ascending:false}).limit(50),
-        db.from("products").select("id,name,category_id,description,sale_mode,unit_label,price,price_per_kg,price_per_100g,selection_config,active").order("name"),
+        db.from("products").select("id,name,category_id,description,sale_mode,unit_label,price,price_per_kg,price_per_100g,sale_price,sale_price_per_kg,sale_price_per_100g,selection_config,active").order("name"),
         db.from("categories").select("id,name,active").order("sort_order"),
         db.from("customers").select("id,name,phone,email,address,customer_type,notes").order("name")
       ]);
@@ -1089,11 +1089,11 @@
       if(p.sale_mode==="unit") {
         quantity=Number($("manualProductQty")?.value||0);
         if(!Number.isInteger(quantity)||quantity<1)throw new Error("La cantidad debe ser un número entero de al menos 1 unidad.");
-        unitPrice=Number(p.price);lineTotal=quantity*unitPrice;
+        unitPrice=Number(p.sale_price ?? p.price);lineTotal=quantity*unitPrice;
       } else if(p.sale_mode==="sliced") {
         const grams=Number($("manualProductSelector0")?.value||$("manualProductQty")?.value||0);
         if(!grams)throw new Error("Seleccioná la cantidad en gramos.");
-        quantity=grams;unitLabel="g";unitPrice=Number(p.price_per_100g);lineTotal=grams/100*unitPrice;
+        quantity=grams;unitLabel="g";unitPrice=Number(p.sale_price_per_100g ?? p.price_per_100g);lineTotal=grams/100*unitPrice;
         details={grams};
       } else if(p.sale_mode==="portion") {
         const amount=Number($("manualProductSelector0")?.value||0);
@@ -1101,7 +1101,7 @@
         const fraction=$("manualProductSelector2")?.value||"";
         if([amount>0,grams>0,!!fraction].filter(Boolean).length!==1)throw new Error("Elegí una sola alternativa: importe, peso o fracción de horma.");
         if(amount>0){quantity=1;unitLabel="porción";unitPrice=amount;lineTotal=amount;details={estimated_amount:amount};}
-        else if(grams>0){quantity=grams/1000;unitLabel="kg";unitPrice=Number(p.price_per_kg);lineTotal=quantity*unitPrice;details={estimated_grams:grams};}
+        else if(grams>0){quantity=grams/1000;unitLabel="kg";unitPrice=Number(p.sale_price_per_kg ?? p.price_per_kg);lineTotal=quantity*unitPrice;details={estimated_grams:grams};}
         else{quantity=1;unitLabel="porción";details={horm_fraction:fraction,horm_fraction_label:selectors[2]?.options?.find(o=>o.value===fraction)?.label||fraction,pending_weighing:true};}
       } else if(p.sale_mode==="weight") {
         if(selectors.length) {
@@ -1115,7 +1115,7 @@
           details={pending_weighing:true};
         } else {
           quantity=Number($("manualProductQty")?.value||0);unitLabel="kg";
-          unitPrice=Number(p.price_per_kg);lineTotal=quantity*unitPrice;
+          unitPrice=Number(p.sale_price_per_kg ?? p.price_per_kg);lineTotal=quantity*unitPrice;
         }
       }
       if(!Number.isFinite(quantity)||quantity<=0)throw new Error("Ingresá una cantidad válida.");
@@ -1127,7 +1127,7 @@
       if(!item)return;
       const weight=Number(value);
       const product=findCatalogProductForOrderItem(item);
-      const pricePerKg=Number(product?.price_per_kg);
+      const pricePerKg=Number(product?.sale_price_per_kg ?? product?.sale_price ?? product?.price_per_kg);
       if(value==="" || !Number.isFinite(weight) || weight<=0) {
         item.selection_details={...(item.selection_details||{}),pending_weighing:true};
         delete item.selection_details.actual_weight_kg;
@@ -1161,7 +1161,7 @@
           const weightLabel=document.createElement("label");weightLabel.textContent="Peso real (kg)";
           const weightInput=document.createElement("input");weightInput.type="number";weightInput.min="0.001";weightInput.step="0.001";weightInput.placeholder="Ej.: 8.250";weightInput.value=details.actual_weight_kg??"";
           weightInput.addEventListener("change",()=>updateWeightedItemWeight(i,weightInput.value));
-          const price=Number(findCatalogProductForOrderItem(item)?.price_per_kg);
+          const price=Number(findCatalogProductForOrderItem(item)?.sale_price_per_kg ?? findCatalogProductForOrderItem(item)?.price_per_kg);
           const hint=document.createElement("small");hint.className="field-help";hint.textContent=price>0?"Precio por kg: "+manualPrice(price):"Falta configurar el precio por kg en el catálogo.";
           weightBox.append(weightLabel,weightInput,hint);left.append(weightBox);
         }
@@ -1374,7 +1374,7 @@
           }
           line.append(name,detail);
           if(isAdmin() && item.line_total===null && (item.sale_mode_snapshot==="weight" || details.pending_weighing)) {
-            const price=Number(findCatalogProductForOrderItem(item)?.price_per_kg);
+            const price=Number(findCatalogProductForOrderItem(item)?.sale_price_per_kg ?? findCatalogProductForOrderItem(item)?.price_per_kg);
             const weightWrap=document.createElement("div"); weightWrap.style.cssText="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:9px";
             const field=document.createElement("label"); field.style.cssText="flex:1;min-width:150px;margin:0";
             field.textContent="Completar peso real (kg)";
@@ -1641,7 +1641,7 @@
         const catalogAlias=aliases[target];
         if(catalogAlias) {
           const matches=productsCache.filter(p=>normalizeName(p.name).startsWith(catalogAlias));
-          const withPrice=matches.find(p=>p.sale_mode==="weight" && Number(p.price_per_kg)>0);
+          const withPrice=matches.find(p=>p.sale_mode==="weight" && Number(p.sale_price_per_kg ?? p.price_per_kg)>0);
           if(withPrice)return withPrice;
           if(matches.length)return matches[0];
         }
@@ -1656,7 +1656,7 @@
         showMessage($("orderDetailMessage"),"Ingresá un peso real mayor que cero, expresado en kg.","error");return;
       }
       const product=findCatalogProductForOrderItem(item);
-      const pricePerKg=Number(product?.price_per_kg);
+      const pricePerKg=Number(product?.sale_price_per_kg ?? product?.sale_price ?? product?.price_per_kg);
       if(!Number.isFinite(pricePerKg)||pricePerKg<=0) {
         showMessage($("orderDetailMessage"),"No se puede calcular el importe: falta configurar el precio por kg del producto en el catálogo.","error");return;
       }
