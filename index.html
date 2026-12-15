@@ -1828,7 +1828,7 @@ async function cargarCatalogoPublico() {
             clavesMostradas.add(clave);
             PRODUCTOS_CATALOGO[clave] = producto;
             if (producto.sale_mode !== 'sliced') NOMBRES[clave] = producto.name;
-            if (producto.sale_mode === 'unit') PRECIOS[clave] = Number(producto.price) || 0;
+            if (producto.sale_mode === 'unit') PRECIOS[clave] = Number(producto.sale_price ?? producto.price) || 0;
 
             const nombre = tarjeta.querySelector('.prod-nombre');
             const precio = tarjeta.querySelector('.prod-precio');
