@@ -1121,7 +1121,7 @@ function seleccionarFetas(clave, nombre, precio100g, gramosStr) {
     const productoCatalogo = PRODUCTOS_CATALOGO['fetas:' + clave];
     if (productoCatalogo) {
         nombre = productoCatalogo.name;
-        precio100g = Number(productoCatalogo.price_per_100g) || precio100g;
+        precio100g = Number(productoCatalogo.sale_price_per_100g ?? productoCatalogo.price_per_100g) || precio100g;
     }
     const gramos = parseInt(gramosStr, 10) || 0;
     const texto = document.getElementById(`fetas_${clave}_texto`);
@@ -1723,9 +1723,9 @@ function actualizarTarjetaDinamica(producto, categoria) {
     section.appendChild(tarjeta);
     tarjeta.querySelector('.prod-nombre').textContent = producto.name;
     const price = tarjeta.querySelector('.prod-precio');
-    if (producto.sale_mode === 'sliced') price.textContent = formatoMoneda(producto.price_per_100g) + ' los 100 gramos';
-    else if (producto.sale_mode === 'weight' || producto.sale_mode === 'portion') price.textContent = formatoMoneda(producto.price_per_kg) + ' / kg — Se cobra al pesar';
-    else price.textContent = formatoMoneda(producto.price);
+    if (producto.sale_mode === 'sliced') price.textContent = formatoMoneda(producto.sale_price_per_100g ?? producto.price_per_100g) + ' los 100 gramos';
+    else if (producto.sale_mode === 'weight' || producto.sale_mode === 'portion') price.textContent = formatoMoneda(producto.sale_price_per_kg ?? producto.price_per_kg) + ' / kg — Se cobra al pesar';
+    else price.textContent = formatoMoneda(producto.sale_price ?? producto.price);
     const contador = tarjeta.querySelector('.cant-num');
     if (contador) contador.textContent = String(estado.quantity);
     const selects = tarjeta.querySelectorAll('select[data-dynamic-selector]');
@@ -1767,14 +1767,14 @@ function itemsDinamicosDelPedido() {
         const selectors = Array.isArray(p.selection_config?.selectors) ? p.selection_config.selectors : [];
         const modo = p.sale_mode;
         if (modo === 'unit' && estado.quantity > 0) {
-            items.push({product_id:p.id,product_name_snapshot:p.name,sale_mode_snapshot:'unit',unit_label_snapshot:p.unit_label||'unidad',quantity:estado.quantity,unit_price_snapshot:Number(p.price)||0,line_total:estado.quantity*(Number(p.price)||0),selection_details:{}});
+            items.push({product_id:p.id,product_name_snapshot:p.name,sale_mode_snapshot:'unit',unit_label_snapshot:p.unit_label||'unidad',quantity:estado.quantity,unit_price_snapshot:Number(p.sale_price ?? p.price)||0,line_total:estado.quantity*(Number(p.sale_price ?? p.price)||0),selection_details:{}});
         } else if (modo === 'weight' && p.selection_config?.quantity_stepper && estado.quantity > 0) {
             items.push({product_id:p.id,product_name_snapshot:p.name,sale_mode_snapshot:'weight',unit_label_snapshot:p.unit_label||'pieza',quantity:estado.quantity,unit_price_snapshot:null,line_total:null,selection_details:{selection_label:'Pieza completa',pending_weighing:true}});
         } else if (modo === 'weight' && selectors.length && estado.selection) {
             const [idx,val]=estado.selection.split(':'); const option=selectors[Number(idx)]?.options?.find(o=>String(o.value)===val);
             items.push({product_id:p.id,product_name_snapshot:p.name,sale_mode_snapshot:'weight',unit_label_snapshot:p.unit_label||'pieza',quantity:parseFloat(val)||1,unit_price_snapshot:null,line_total:null,selection_details:{selection_value:val,selection_label:option?.label||val,pending_weighing:true}});
         } else if (modo === 'weight' && Number(estado.kg)>0) {
-            const qty=Number(estado.kg), price=Number(p.price_per_kg)||0;
+            const qty=Number(estado.kg), price=Number(p.sale_price_per_kg ?? p.price_per_kg)||0;
             items.push({product_id:p.id,product_name_snapshot:p.name,sale_mode_snapshot:'weight',unit_label_snapshot:'kg',quantity:qty,unit_price_snapshot:price,line_total:qty*price,selection_details:{}});
         } else if (modo === 'portion' && estado.selection) {
             const [idx,val]=estado.selection.split(':'); const option=selectors[Number(idx)]?.options?.find(o=>String(o.value)===val);
@@ -1782,7 +1782,7 @@ function itemsDinamicosDelPedido() {
             const details={selection_type:Number(idx)===0?'monto':Number(idx)===1?'peso':'horma',selection_label:option?.label||val,pending_weighing:true,estimated_amount:Number(idx)===0?amount:null,estimated_grams:Number(idx)===1?grams:null,horm_fraction:Number(idx)>=2?val:null};
             items.push({product_id:p.id,product_name_snapshot:p.name,sale_mode_snapshot:'portion',unit_label_snapshot:p.unit_label||'porción',quantity:1,unit_price_snapshot:null,line_total:null,selection_details:details});
         } else if (modo === 'sliced' && estado.selection) {
-            const [idx,val]=estado.selection.split(':'); const grams=Number(val),price=Number(p.price_per_100g)||0;
+            const [idx,val]=estado.selection.split(':'); const grams=Number(val),price=Number(p.sale_price_per_100g ?? p.price_per_100g)||0;
             if (grams>0) items.push({product_id:p.id,product_name_snapshot:p.name,sale_mode_snapshot:'sliced',unit_label_snapshot:'100 g',quantity:grams/100,unit_price_snapshot:price,line_total:(grams/100)*price,selection_details:{grams}});
         }
     });
@@ -1795,7 +1795,7 @@ async function cargarCatalogoPublico() {
     document.querySelectorAll('.producto button, .producto select').forEach(control => control.disabled = true);
     try {
         const [respuesta, respuestaCategorias] = await Promise.all([
-            fetch(SUPABASE_URL_PUBLICO + '/rest/v1/products?select=id,sku,name,category_id,sale_mode,unit_label,price,price_per_kg,price_per_100g,selection_config,active,sort_order&active=eq.true&order=sort_order.asc', { headers: { apikey: SUPABASE_KEY_PUBLICA } }),
+            fetch(SUPABASE_URL_PUBLICO + '/rest/v1/products?select=id,sku,name,category_id,sale_mode,unit_label,price,price_per_kg,price_per_100g,sale_price,sale_price_per_kg,sale_price_per_100g,selection_config,active,sort_order&active=eq.true&order=sort_order.asc', { headers: { apikey: SUPABASE_KEY_PUBLICA } }),
             fetch(SUPABASE_URL_PUBLICO + '/rest/v1/categories?select=id,name,active,sort_order&active=eq.true&order=sort_order.asc', { headers: { apikey: SUPABASE_KEY_PUBLICA } })
         ]);
         if (!respuesta.ok) throw new Error('No se pudieron consultar los productos (HTTP ' + respuesta.status + ').');
@@ -1835,11 +1835,11 @@ async function cargarCatalogoPublico() {
             if (nombre) nombre.textContent = producto.name;
             if (precio) {
                 if (producto.sale_mode === 'sliced') {
-                    precio.textContent = formatoMoneda(producto.price_per_100g) + ' los 100 Gramos';
+                    precio.textContent = formatoMoneda(producto.sale_price_per_100g ?? producto.price_per_100g) + ' los 100 Gramos';
                 } else if (producto.sale_mode === 'weight' || producto.sale_mode === 'portion') {
-                    precio.textContent = formatoMoneda(producto.price_per_kg) + ' / kg — Se cobra al pesar';
+                    precio.textContent = formatoMoneda(producto.sale_price_per_kg ?? producto.price_per_kg) + ' / kg — Se cobra al pesar';
                 } else {
-                    precio.textContent = formatoMoneda(producto.price);
+                    precio.textContent = formatoMoneda(producto.sale_price ?? producto.price);
                 }
             }
             actualizarSelectoresCatalogo(tarjeta, producto);
