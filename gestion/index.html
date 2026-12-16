@@ -1582,9 +1582,8 @@
         const gap=8, colWidth=(contentWidth-gap)/2;
         const metadata=[
           ["Cliente",order.customer_name],["Teléfono",order.customer_phone||"—"],
-          ["Entrega",order.delivery_type==="envio"?"Envío a domicilio":"Retiro"],
           ["Dirección",order.delivery_address||"No especificada"],
-          ["Forma de pago",({efectivo:"Efectivo",transferencia:"Transferencia",debito:"Débito",cuenta_corriente:"Cuenta corriente"})[order.payment_method]||order.payment_method||"—"]
+          ["Forma de pago",({efectivo:"Efectivo",transferencia:"Transferencia",debito:"Débito",cuenta_corriente:"Cuenta corriente",contrafactura:"A contrafactura",a_contrafactura:"A contrafactura"})[order.payment_method]||order.payment_method||"—"]
         ];
         for(let i=0;i<metadata.length;i+=2) {
           const rowTop=y;
