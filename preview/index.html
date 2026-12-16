@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b63">
+<title>Vista de prueba | Lácteos La Unión</title>
+<link rel="icon" href="../32E93E2C-F1DA-4913-A6F4-C34D675EE26B.png">
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b3d;background:#f3f6f9;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}.app{min-height:100vh;display:grid;grid-template-columns:250px 1fr}
+aside{background:#123b63;color:#fff;padding:24px 16px;display:flex;flex-direction:column;gap:26px}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px}.brand img{width:45px;height:45px;object-fit:contain;border-radius:10px;background:#fff}.brand strong{display:block;font-size:15px}.brand small{display:block;color:#c7d8e7;font-size:11px;margin-top:3px}
+.menu-label{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:#9eb7ce;padding:0 12px;margin-bottom:8px}
+nav{display:grid;gap:5px}nav button{width:100%;border:0;background:transparent;color:#dce8f2;text-align:left;padding:12px;border-radius:10px;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:11px}
+nav button:hover,nav button.active{background:#ffffff1b;color:white}nav button .ico{width:23px;text-align:center;font-size:16px}
+.side-foot{margin-top:auto;border-top:1px solid #ffffff26;padding:15px 9px 0;color:#c7d8e7;font-size:11px;line-height:1.5}
+main{min-width:0;padding:27px 32px 50px;max-width:1500px;width:100%;margin:0 auto}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:25px}.eyebrow{color:#718396;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase}.topbar h1{font-size:25px;margin:5px 0 0;color:#183a58}.user{display:flex;align-items:center;gap:9px;background:white;border:1px solid #e2e9ef;border-radius:30px;padding:7px 12px;font-size:12px;color:#456077}.avatar{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#e6eff7;color:#164d7b;font-weight:800}
+.notice{background:#fff7e7;border:1px solid #f0dfb9;color:#76551b;border-radius:10px;padding:11px 14px;font-size:12px;margin-bottom:20px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0 22px}.metric,.panel,.shortcut{background:#fff;border:1px solid #e1e8ee;border-radius:14px;box-shadow:0 3px 12px #193b5808}
+.metric{padding:17px}.metric span{font-size:11px;color:#718396}.metric strong{display:block;font-size:23px;color:#183a58;margin-top:9px}.metric small{display:block;font-size:10px;color:#8191a0;margin-top:5px}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:25px 0 13px}.section-head h2{font-size:17px;margin:0;color:#1d3e5b}.section-head p{font-size:11px;color:#7a8b9a;margin:5px 0 0}
+.shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.shortcut{padding:17px;text-align:left;cursor:pointer;color:#173b59;transition:.15s}.shortcut:hover{border-color:#a9bfd2;transform:translateY(-1px)}.shortcut .tile-icon{width:37px;height:37px;border-radius:10px;background:#edf4f9;display:grid;place-items:center;font-size:18px;margin-bottom:13px}.shortcut strong{display:block;font-size:13px}.shortcut small{display:block;font-size:11px;color:#778999;line-height:1.4;margin-top:5px}
+.panel{padding:19px;margin-top:15px}.table{width:100%;border-collapse:collapse;font-size:12px}.table th{text-align:left;color:#7a8b9a;font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;padding:10px 9px;border-bottom:1px solid #e8edf1}.table td{padding:13px 9px;border-bottom:1px solid #edf1f4;color:#3d566b}.table tr:last-child td{border-bottom:0}.amount{font-weight:750;color:#1b3e5c!important;white-space:nowrap}.status{display:inline-block;padding:5px 8px;border-radius:20px;background:#edf5ef;color:#3e7652;font-size:10px;font-weight:700}.muted-status{background:#fff4e3;color:#8b672b}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}.btn{border:0;border-radius:9px;padding:10px 13px;font:inherit;font-size:11px;font-weight:700;cursor:pointer;background:#164d7b;color:white}.btn.light{background:#edf3f7;color:#234963}.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.account{border:1px solid #e4ebf0;border-radius:11px;padding:15px}.account-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.account strong{font-size:13px;color:#1b3e5c}.account small{display:block;color:#7b8c9b;font-size:11px;margin-top:6px}.balance{font-size:20px;font-weight:750;color:#1b3e5c;margin-top:15px}.empty{padding:20px;text-align:center;color:#7b8c9b;font-size:12px;background:#f8fafc;border-radius:10px}
+.view{display:none}.view.active{display:block}
+@media(max-width:900px){.app{grid-template-columns:205px 1fr}main{padding:23px 20px}.cards{grid-template-columns:repeat(2,1fr)}.shortcuts{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:650px){.app{display:block}aside{padding:13px 14px;gap:12px}.brand{padding:0 3px}.brand img{width:37px;height:37px}nav{display:flex;overflow:auto;gap:5px}nav button{white-space:nowrap;padding:9px 11px;font-size:11px}.menu-label,.side-foot{display:none}main{padding:20px 14px 35px}.topbar h1{font-size:21px}.user{font-size:0;padding:6px}.user .avatar{font-size:12px}.shortcuts{grid-template-columns:1fr 1fr}.account-grid{grid-template-columns:1fr}.panel{padding:13px;overflow:auto}.table{min-width:540px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><img src="../32E93E2C-F1DA-4913-A6F4-C34D675EE26B.png" alt=""><div><strong>Lácteos La Unión</strong><small>Panel de gestión</small></div></div>
+  <div><div class="menu-label">Menú principal</div><nav>
+    <button class="active" data-view="inicio"><span class="ico">⌂</span>Inicio</button>
+    <button data-view="pedidos"><span class="ico">🛒</span>Pedidos</button>
+    <button data-view="gestion"><span class="ico">▤</span>Gestión</button>
+    <button data-view="administracion"><span class="ico">▣</span>Administración</button>
+  </nav></div>
+  <div class="side-foot">Entorno independiente de prueba.<br>No conectado a datos reales.</div>
+</aside>
+<main>
+  <div class="topbar"><div><div class="eyebrow">Lácteos La Unión / <span id="crumb">Inicio</span></div><h1 id="pageTitle">Panel general</h1></div><div class="user"><span class="avatar">A</span> Administrador · Demo</div></div>
+  <div class="notice">VISTA DE PRUEBA · Los importes y movimientos que aparecen aquí son ficticios. Esta pantalla no guarda ni modifica información real.</div>
+
+  <section class="view active" id="inicio">
+    <div class="section-head"><div><h2>Resumen del negocio</h2><p>Una vista rápida de la actividad.</p></div></div>
+    <div class="cards">
+      <div class="metric"><span>Pedidos de hoy</span><strong>12</strong><small>Ejemplo de visualización</small></div>
+      <div class="metric"><span>Ventas del mes</span><strong>$ 0,0 M</strong><small>Dato demostrativo</small></div>
+      <div class="metric"><span>Saldo en bancos</span><strong>—</strong><small>Pendiente de configuración</small></div>
+      <div class="metric"><span>Gastos del mes</span><strong>—</strong><small>Pendiente de configuración</small></div>
+    </div>
+    <div class="section-head"><div><h2>Accesos directos</h2><p>Entrá a cada área desde este menú.</p></div></div>
+    <div class="shortcuts">
+      <button class="shortcut" data-go="pedidos"><span class="tile-icon">🛒</span><strong>Pedidos</strong><small>Consultar y administrar pedidos.</small></button>
+      <button class="shortcut" data-go="gestion"><span class="tile-icon">▤</span><strong>Gestión</strong><small>Productos, clientes y compras.</small></button>
+      <button class="shortcut" data-go="administracion"><span class="tile-icon">▣</span><strong>Administración</strong><small>Caja, bancos, cobros, pagos e informes.</small></button>
+    </div>
+  </section>
+
+  <section class="view" id="pedidos">
+    <div class="section-head"><div><h2>Pedidos</h2><p>Vista conceptual del módulo actual.</p></div></div>
+    <div class="panel"><div class="empty">La sección de pedidos se mantiene fuera del alcance de esta prueba visual.</div></div>
+  </section>
+  <section class="view" id="gestion">
+    <div class="section-head"><div><h2>Gestión</h2><p>Accesos del área operativa.</p></div></div>
+    <div class="shortcuts">
+      <div class="shortcut"><span class="tile-icon">▦</span><strong>Catálogo</strong><small>Productos, precios y categorías.</small></div>
+      <div class="shortcut"><span class="tile-icon">👥</span><strong>Clientes</strong><small>Datos y clasificación de clientes.</small></div>
+      <div class="shortcut"><span class="tile-icon">📦</span><strong>Compras</strong><small>Compras y recepción de mercadería.</small></div>
+    </div>
+  </section>
+  <section class="view" id="administracion">
+    <div class="section-head"><div><h2>Administración</h2><p>Control financiero y operativo del negocio.</p></div></div>
+    <div class="shortcuts">
+      <button class="shortcut" data-go="caja"><span class="tile-icon">🏦</span><strong>Caja y bancos</strong><small>Cuentas, saldos y movimientos.</small></button>
+      <button class="shortcut" data-go="cobros"><span class="tile-icon">↙</span><strong>Cobros</strong><small>Registro y seguimiento de cobros.</small></button>
+      <button class="shortcut" data-go="pagos"><span class="tile-icon">↗</span><strong>Pagos</strong><small>Pagos a proveedores y obligaciones.</small></button>
+      <button class="shortcut" data-go="gastos"><span class="tile-icon">▤</span><strong>Gastos</strong><small>Servicios y gastos del negocio.</small></button>
+      <button class="shortcut" data-go="informes"><span class="tile-icon">▥</span><strong>Informes</strong><small>Resultados y rentabilidad.</small></button>
+    </div>
+  </section>
+  <section class="view" id="caja">
+    <div class="section-head"><div><h2>Caja y bancos</h2><p>Consulta de cuentas, garantías y movimientos financieros.</p></div></div>
+    <div class="toolbar"><button class="btn light" data-go="administracion">← Administración</button><button class="btn" id="fakeNew">+ Nuevo movimiento</button></div>
+    <div class="cards">
+      <div class="metric"><span>Saldo en cuentas</span><strong>Sin confirmar</strong><small>Falta definir saldo de apertura.</small></div>
+      <div class="metric"><span>Movimientos del mes</span><strong>0</strong><small>Sin movimientos de ejemplo.</small></div>
+      <div class="metric"><span>Garantías activas</span><strong>1</strong><small>Activo recuperable registrado.</small></div>
+      <div class="metric"><span>Estado de conciliación</span><strong>Inicial</strong><small>Configuración pendiente.</small></div>
+    </div>
+    <div class="panel"><div class="section-head"><div><h2>Cuentas</h2><p>Información de las cuentas utilizadas por el negocio.</p></div></div>
+      <div class="account-grid"><div class="account"><div class="account-top"><strong>Cuenta bancaria</strong><span class="status muted-status">Saldo pendiente</span></div><small>Banco · Cuenta del negocio</small><div class="balance">—</div><small>El saldo inicial se cargará cuando esté confirmado.</small></div><div class="account"><div class="account-top"><strong>Caja</strong><span class="status muted-status">A configurar</span></div><small>Efectivo disponible</small><div class="balance">—</div><small>Sin saldo ficticio asignado.</small></div></div>
+    </div>
+    <div class="panel"><div class="section-head"><div><h2>Garantías comerciales</h2><p>Importes entregados que pueden recuperarse o aplicarse a una deuda.</p></div></div>
+      <table class="table"><thead><tr><th>Proveedor</th><th>Concepto</th><th>Estado</th><th>Importe</th></tr></thead><tbody><tr><td>Proveedor de ejemplo</td><td>Garantía comercial</td><td><span class="status">Activa · recuperable</span></td><td class="amount">Dato no expuesto en demo</td></tr></tbody></table>
+    </div>
+    <div class="panel"><div class="section-head"><div><h2>Movimientos registrados</h2><p>Ingresos, egresos, transferencias y movimientos de socios.</p></div></div><div class="empty">Todavía no hay movimientos de demostración.</div></div>
+  </section>
+  <section class="view" id="cobros"><div class="section-head"><div><h2>Cobros</h2><p>Sección prevista para registrar pagos efectivamente recibidos.</p></div></div><div class="panel"><div class="empty">Módulo pendiente de diseño.</div></div></section>
+  <section class="view" id="pagos"><div class="section-head"><div><h2>Pagos</h2><p>Sección prevista para registrar pagos realizados.</p></div></div><div class="panel"><div class="empty">Módulo pendiente de diseño.</div></div></section>
+  <section class="view" id="gastos"><div class="section-head"><div><h2>Gastos</h2><p>Servicios, mantenimiento, transporte e insumos.</p></div></div><div class="panel"><div class="empty">Módulo pendiente de diseño.</div></div></section>
+  <section class="view" id="informes"><div class="section-head"><div><h2>Informes</h2><p>Resultados y rentabilidad del negocio.</p></div></div><div class="panel"><div class="empty">Módulo pendiente de diseño.</div></div></section>
+</main>
+</div>
+<script>
+const titles={inicio:"Panel general",pedidos:"Pedidos",gestion:"Gestión",administracion:"Administración",caja:"Caja y bancos",cobros:"Cobros",pagos:"Pagos",gastos:"Gastos",informes:"Informes"};
+function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===id||(id==="caja"&&b.dataset.view==="administracion")||(["cobros","pagos","gastos","informes"].includes(id)&&b.dataset.view==="administracion")));document.getElementById("pageTitle").textContent=titles[id]||"Panel";document.getElementById("crumb").textContent=titles[id]||id;window.scrollTo(0,0)}
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
+document.getElementById("fakeNew").addEventListener("click",()=>alert("Esta es una vista de prueba. No se registran movimientos reales."));
+</script>
+</body></html>
