@@ -1504,11 +1504,6 @@
       if(!selectedOrder) return;
       const order=selectedOrder, items=selectedOrderItems||[];
       const button=$("printOrderButton");
-      const preview=window.open("about:blank","_blank");
-      if(!preview) {
-        showMessage($("orderDetailMessage"),"El navegador bloqueó la apertura del PDF. Permití ventanas emergentes para la gestión y volvé a intentar.", "error");
-        return;
-      }
       button.disabled=true;button.textContent="Generando PDF A4…";
       try {
         const JsPDF=await loadJsPDF();
@@ -1650,12 +1645,10 @@
         doc.text("Gracias por tu compra",105,y,{align:"center"});
         const pageHeight=Math.max(95,y+10);
         doc.internal.pageSize.setHeight(pageHeight);
-        const blob=doc.output("blob");
-        const url=URL.createObjectURL(blob);
-        preview.location.href=url;
-        showMessage($("orderDetailMessage"),"PDF A4 generado: ancho completo de hoja A4 y alto ajustado al contenido, para aprovechar el sobrante.", "ok");
+        const fileName="Comprobante_pedido_"+String(order.order_number)+".pdf";
+        doc.save(fileName);
+        showMessage($("orderDetailMessage"),"Comprobante generado. Si el teléfono lo abre en una vista previa, usá Compartir o Guardar en Archivos para conservarlo.", "ok");
       } catch(error) {
-        preview.close();
         showMessage($("orderDetailMessage"),"No se pudo generar el PDF: "+(error.message||"Error desconocido"),"error");
       } finally {
         button.disabled=false;button.textContent="📄 Generar comprobante A4";
