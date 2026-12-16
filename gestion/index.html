@@ -1646,8 +1646,18 @@
         const pageHeight=Math.max(95,y+10);
         doc.internal.pageSize.setHeight(pageHeight);
         const fileName="Comprobante_pedido_"+String(order.order_number)+".pdf";
-        doc.save(fileName);
-        showMessage($("orderDetailMessage"),"Comprobante generado. Si el teléfono lo abre en una vista previa, usá Compartir o Guardar en Archivos para conservarlo.", "ok");
+        const pdfBlob=doc.output("blob");
+        const pdfUrl=URL.createObjectURL(pdfBlob);
+        const downloadLink=document.createElement("a");
+        downloadLink.href=pdfUrl;
+        downloadLink.download=fileName;
+        downloadLink.style.display="none";
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+        // Mantener disponible el archivo unos minutos para que Safari termine la descarga.
+        setTimeout(()=>URL.revokeObjectURL(pdfUrl),120000);
+        showMessage($("orderDetailMessage"),"PDF preparado. Si no aparece la descarga, revisá Archivos > Descargas en tu iPhone.", "ok");
       } catch(error) {
         showMessage($("orderDetailMessage"),"No se pudo generar el PDF: "+(error.message||"Error desconocido"),"error");
       } finally {
