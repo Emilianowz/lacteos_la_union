@@ -254,7 +254,7 @@
             </div>
             <div class="manual-row">
               <div><label for="manualDeliveryType">Entrega</label><select id="manualDeliveryType"><option value="envio">Envío a domicilio</option><option value="retiro">Retiro</option></select></div>
-              <div><label for="manualPayment">Forma de pago</label><select id="manualPayment"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="debito">Débito</option><option value="cuenta_corriente">Cuenta corriente</option></select></div>
+              <div><label for="manualPayment">Forma de pago</label><select id="manualPayment"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="debito">Débito</option><option value="contrafactura">A contrafactura (paga el pedido anterior al recibir el próximo)</option></select></div>
             </div>
             <div class="manual-product-config">
               <h3>Agregar productos</h3>
@@ -1688,7 +1688,7 @@
       if(!selectedOrder) return;
       const order=selectedOrder, items=selectedOrderItems||[];
       const logo="https://raw.githubusercontent.com/Emilianowz/lacteos_la_union/main/32E93E2C-F1DA-4913-A6F4-C34D675EE26B.png";
-      const payment=({efectivo:"Efectivo",transferencia:"Transferencia",debito:"Débito",cuenta_corriente:"Cuenta corriente"})[order.payment_method]||order.payment_method||"—";
+      const payment=({efectivo:"Efectivo",transferencia:"Transferencia",debito:"Débito",cuenta_corriente:"Cuenta corriente",contrafactura:"A contrafactura",a_contrafactura:"A contrafactura"})[order.payment_method]||order.payment_method||"—";
       const rows=items.map(item=>{
         const details=item.selection_details||{}, qty=Number(item.quantity)||0;
         const description=details.selection_label||(qty+" "+(item.unit_label_snapshot||""));
