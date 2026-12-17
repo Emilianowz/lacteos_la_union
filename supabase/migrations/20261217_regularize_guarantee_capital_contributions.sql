@@ -80,8 +80,8 @@ insert into public.financial_transactions (
   description, notes, reference_code
 )
 select a.id, 'capital_contribution', date '2026-12-10', 1500000,
-       'Aporte de capital', 'Aporte definitivo de Rodrigo aplicado directamente a la garantía de Moriconi',
-       'Aporte desde la cuenta personal de Rodrigo; el pago al proveedor se realizó desde esa misma cuenta.',
+       'Aporte de capital', 'Aporte definitivo de Rodrigo Chiodin aplicado directamente a la garantía de Moriconi',
+       'Aporte desde la cuenta personal de Rodrigo Chiodin; el pago al proveedor se realizó desde esa misma cuenta.',
        'APORTE-RODRIGO-20261210-1500000'
 from public.financial_accounts a
 where a.code = 'aportes-directos-garantia'
@@ -94,7 +94,7 @@ insert into public.financial_transactions (
 )
 select a.id, 'guarantee_delivery', date '2026-12-10', 3000000,
        'Garantía comercial', 'Entrega de garantía comercial a Moriconi a nombre de Lácteos La Unión',
-       'Transferencia realizada por Rodrigo desde su cuenta personal. La garantía es un activo recuperable.',
+       'Transferencia realizada por Rodrigo Chiodin desde su cuenta personal. La garantía es un activo recuperable.',
        'GARANTIA-MORICONI-ENTREGA-20261210'
 from public.financial_accounts a
 where a.code = 'aportes-directos-garantia'
@@ -103,7 +103,7 @@ on conflict (reference_code) where reference_code is not null do nothing;
 -- Asociar la garantía existente a la cuenta de compensación, no a Banco Galicia.
 update public.supplier_guarantees
 set source_account_id = a.id,
-    notes = 'Garantía comercial de ARS 3.000.000 entregada el 10/12/2026 a nombre de Lácteos La Unión. Se pagó desde la cuenta personal de Rodrigo con aportes definitivos de capital de dos socios por ARS 1.500.000 cada uno.'
+    notes = 'Garantía comercial de ARS 3.000.000 entregada el 10/12/2026 a nombre de Lácteos La Unión. Se pagó desde la cuenta personal de Rodrigo con aportes definitivos de capital de dos socios por ARS 1.500.000 cada uno: uno del otro socio y otro de Rodrigo Chiodin.'
 from public.financial_accounts a
 where a.code = 'aportes-directos-garantia'
   and supplier_guarantees.reference_code = 'MORICONI-GARANTIA-20261210';
