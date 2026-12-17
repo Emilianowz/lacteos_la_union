@@ -1872,7 +1872,7 @@
         if(!guarantees.length) guaranteesEl.innerHTML='<p class="muted">No hay garantías registradas.</p>';
         guarantees.forEach(g=>{
           const status=({active:"Activa · recuperable",returned:"Devuelta",applied:"Aplicada a deuda"})[g.status]||g.status;
-          guaranteesEl.append(financialItem(g.supplier_name,"Entregada el "+new Date(g.delivered_on+"T12:00:00").toLocaleDateString("es-AR")+" · "+g.payment_method+" · "+(g.account_holder_snapshot||"Titular no informado"),money(g.amount),status));
+          guaranteesEl.append(financialItem(g.supplier_name,"Entregada el "+new Date(g.delivered_on+"T12:00:00").toLocaleDateString("es-AR")+" · "+(g.notes||"Forma de pago no informada"),money(g.amount),status));
         });
         transactionsEl.innerHTML="";
         if(!transactions.length) transactionsEl.innerHTML='<p class="muted">Todavía no hay movimientos registrados.</p>';
