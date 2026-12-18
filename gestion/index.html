@@ -251,6 +251,9 @@
                 <div><label for="manualCustomerEmail">Correo (opcional)</label><input id="manualCustomerEmail" type="email" maxlength="180"></div>
                 <div class="wide"><label for="manualCustomerAddress">Domicilio</label><input id="manualCustomerAddress" maxlength="300"></div>
               </div>
+              <div class="form-actions" style="margin-top:8px">
+                <button id="manualCancelNewCustomerButton" class="secondary" type="button">Cancelar registro</button>
+              </div>
             </div>
             <div id="manualExistingCustomerInfo" class="field-help"></div>
             <div id="manualExistingCustomerTypeWrap" class="hidden">
@@ -1874,12 +1877,33 @@
     $("purchaseDate").addEventListener("change",()=>{syncPurchaseDateShortcuts();loadPurchaseList();});$("purchasePdfButton").addEventListener("click",generatePurchasePdf);
     document.querySelectorAll("[data-purchase-category]").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll("[data-purchase-category]").forEach(b=>b.classList.toggle("active",b===btn));purchaseCategory=btn.dataset.purchaseCategory;renderPurchaseCategory();}));
     $("manualCancelOrder").addEventListener("click",closeManualOrder);
+    function cancelManualNewCustomer() {
+      // Cancelar solamente el alta: conservar carrito, entrega, pago y notas del pedido.
+      $("manualNewCustomerPanel").classList.add("hidden");
+      $("manualNewCustomerButton").classList.remove("hidden");
+      $("manualCustomerSelect").disabled=false;
+      $("manualCustomerSearch").disabled=false;
+      $("manualCustomerName").value="";
+      $("manualCustomerPhone").value="";
+      $("manualCustomerEmail").value="";
+      $("manualCustomerAddress").value="";
+      $("manualCustomerType").value="comercio";
+      $("manualCustomerSearch").focus();
+      renderManualCustomerOptions();
+      updateManualCustomerFields();
+      updateManualTotals();
+      $("manualSaveOrder").disabled=false;
+      $("manualSaveOrder").textContent=editingOrderId?"Guardar cambios":(creatingUrgentOrder?"Guardar pedido de urgencia":"Guardar pedido");
+      $("manualOrderMessage").className="message hidden";
+    }
+    $("manualCancelNewCustomerButton").addEventListener("click",cancelManualNewCustomer);
     $("manualNewCustomerButton").addEventListener("click",()=>{
       $("manualNewCustomerPanel").classList.toggle("hidden");
       const isNew=!$("manualNewCustomerPanel").classList.contains("hidden");
       $("manualCustomerSelect").disabled=isNew;
       $("manualCustomerSearch").disabled=isNew;
       if(isNew){$("manualCustomerSelect").value="";$("manualCustomerSearch").value="";renderManualCustomerOptions();$("manualDeliveryType").disabled=false;$("manualDeliveryType").value="envio";}
+      else cancelManualNewCustomer();
       updateManualTotals();
     });
     $("manualCustomerSearch").addEventListener("input",()=>{
