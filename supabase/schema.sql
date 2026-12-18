@@ -69,7 +69,7 @@ create table if not exists public.products (
 create table if not exists public.customers (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  phone text not null,
+  phone text,
   customer_type text not null default 'particular'
     check (customer_type in ('particular', 'comercio')),
   email text,
