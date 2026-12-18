@@ -385,11 +385,16 @@
           <h2 id="productFormTitle">Nuevo producto</h2>
           <form id="productForm">
             <input id="productId" type="hidden">
+            <input id="productSku" type="hidden">
             <div class="form-grid">
               <div class="wide"><label for="productName">Nombre del producto</label><input id="productName" maxlength="180" required></div>
               <div><label for="productCategory">Categoría</label><select id="productCategory" style="width:100%;padding:13px 12px;border:1px solid #cbd6e0;border-radius:10px;background:#fff;font:inherit" required></select></div>
               <div><label for="productMode">Modalidad de venta</label><select id="productMode" style="width:100%;padding:13px 12px;border:1px solid #cbd6e0;border-radius:10px;background:#fff;font:inherit"><option value="unit">Por unidad</option><option value="weight">Por peso</option><option value="weight_piece">Por unidad con peso variable</option><option value="portion">Por porción</option><option value="sliced">Cortado en fetas</option></select></div>
               <div><label for="productUnit">Unidad / presentación</label><input id="productUnit" maxlength="40" placeholder="unidad, horma, barra, pieza…"></div>
+              <div id="productHormFractionField" class="wide hidden">
+                <label class="checkline"><input id="productHormFractionEnabled" type="checkbox"> Ofrecer selector de fracción de horma en los pedidos</label>
+                <p class="field-help">Queso Azul: permite elegir 1/4 de horma, 1/2 horma o 1 horma completa. El peso real se carga al preparar el pedido.</p>
+              </div>
               <div id="unitPriceField"><label for="productPrice">Precio por unidad ($)</label><input id="productPrice" type="number" min="0" step="0.01"></div>
               <div id="kgPriceField" class="hidden"><label for="productKgPrice">Precio por kilo ($)</label><input id="productKgPrice" type="number" min="0" step="0.01"></div>
               <div id="hundredPriceField" class="hidden"><label for="productHundredPrice">Precio cada 100 g ($)</label><input id="productHundredPrice" type="number" min="0" step="0.01"></div>
@@ -509,6 +514,10 @@
       $("productForm").reset();
       $("productFormMessage").className = "message hidden";
       $("productId").value = product?.id || "";
+      $("productSku").value = product?.sku || "";
+      const isBlueCheese = product?.sku === "quesos-porcion_azul_monto";
+      $("productHormFractionField").classList.toggle("hidden", !isBlueCheese);
+      $("productHormFractionEnabled").checked = isBlueCheese;
       $("productFormTitle").textContent = product ? "Editar producto" : "Nuevo producto";
       $("productName").value = product?.name || "";
       $("productDescription").value = product?.description || "";
@@ -728,6 +737,18 @@
         const selectedMode=$("productMode").value;
         const mode=selectedMode==="weight_piece"?"weight":selectedMode;
         if(selectedMode==="weight_piece") config={...config,quantity_stepper:true,quantity_action:"weighted_piece",selectors:[]};
+        if($("productSku").value === "quesos-porcion_azul_monto") {
+          const selectors = Array.isArray(config.selectors) ? [...config.selectors] : [];
+          if($("productHormFractionEnabled").checked) {
+            if(!selectors[0]) selectors[0]={id:"sel_azul_monto",options:[{"value":"3000","label":"$3.000"},{"value":"6000","label":"$6.000"},{"value":"9000","label":"$9.000"},{"value":"12000","label":"$12.000"},{"value":"18000","label":"$18.000"},{"value":"24000","label":"$24.000"},{"value":"36000","label":"$36.000"},{"value":"48000","label":"$48.000"}]};
+            if(!selectors[1]) selectors[1]={id:"sel_azul_grs",options:[{"value":"250","label":"250 gr"},{"value":"500","label":"500 gr"},{"value":"750","label":"750 gr"},{"value":"1000","label":"1 kg"},{"value":"1500","label":"1,5 kg"},{"value":"2000","label":"2 kg"},{"value":"2500","label":"2,5 kg"}]};
+            selectors[2]={id:"sel_azul_horma",options:[{"value":"1/4","label":"1/4 de horma"},{"value":"1/2","label":"1/2 horma"},{"value":"1","label":"1 horma completa"}]};
+          } else {
+            const index=selectors.findIndex(sel=>sel?.id==="sel_azul_horma");
+            if(index>=0) selectors.splice(index,1);
+          }
+          config={...config,selectors};
+        }
         const payload={
           category_id:$("productCategory").value,
           name:$("productName").value.trim(),
@@ -1078,7 +1099,12 @@
       const p=productsCache.find(x=>x.id===$("manualProductSelect").value);
       if(!p)return;
       const cfg=p.selection_config||{};
-      const selectors=Array.isArray(cfg.selectors)?cfg.selectors:[];
+      const selectors=Array.isArray(cfg.selectors)?[...cfg.selectors]:[];
+      if(p.sku==="quesos-porcion_azul_monto") {
+        if(!selectors[0]) selectors[0]={id:"sel_azul_monto",options:[{"value":"3000","label":"$3.000"},{"value":"6000","label":"$6.000"},{"value":"9000","label":"$9.000"},{"value":"12000","label":"$12.000"},{"value":"18000","label":"$18.000"},{"value":"24000","label":"$24.000"},{"value":"36000","label":"$36.000"},{"value":"48000","label":"$48.000"}]};
+        if(!selectors[1]) selectors[1]={id:"sel_azul_grs",options:[{"value":"250","label":"250 gr"},{"value":"500","label":"500 gr"},{"value":"750","label":"750 gr"},{"value":"1000","label":"1 kg"},{"value":"1500","label":"1,5 kg"},{"value":"2000","label":"2 kg"},{"value":"2500","label":"2,5 kg"}]};
+        selectors[2]={id:"sel_azul_horma",options:[{"value":"1/4","label":"1/4 de horma"},{"value":"1/2","label":"1/2 horma"},{"value":"1","label":"1 horma completa"}]};
+      }
       const wrap=document.createElement("div");wrap.className="manual-row";
       if(p.sale_mode==="unit" || (p.sale_mode==="weight" && cfg.quantity_stepper)) {
         const box=document.createElement("div");box.innerHTML='<label for="manualProductQty">Cantidad</label><input id="manualProductQty" type="number" min="1" step="1" placeholder="Ingresá la cantidad">';
