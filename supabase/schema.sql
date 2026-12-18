@@ -36,7 +36,9 @@ create table if not exists public.profiles (
   role public.user_role not null default 'seller',
   active boolean not null default true,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  purchase_date date,
+  is_urgent boolean not null default false
 );
 
 create table if not exists public.categories (
@@ -110,6 +112,35 @@ create table if not exists public.orders (
 create index if not exists orders_created_by_idx on public.orders(created_by);
 create index if not exists orders_status_created_at_idx on public.orders(status, created_at desc);
 create index if not exists orders_customer_idx on public.orders(customer_id);
+
+create index if not exists orders_purchase_date_idx
+  on public.orders (purchase_date, created_at);
+
+create or replace function public.set_order_purchase_date()
+returns trigger
+language plpgsql
+as $
+declare
+  argentina_created_at timestamp without time zone;
+begin
+  if new.purchase_date is null then
+    argentina_created_at :=
+      coalesce(new.created_at, now()) at time zone 'America/Argentina/Buenos_Aires';
+
+    new.purchase_date :=
+      argentina_created_at::date
+      - case when argentina_created_at::time < time '01:00' then 1 else 0 end;
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists trg_set_order_purchase_date on public.orders;
+create trigger trg_set_order_purchase_date
+before insert on public.orders
+for each row
+execute function public.set_order_purchase_date();
 
 create table if not exists public.order_items (
   id uuid primary key default gen_random_uuid(),
