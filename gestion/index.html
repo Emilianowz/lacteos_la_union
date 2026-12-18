@@ -195,13 +195,23 @@
         <p class="sub">Panel de control administrativo y financiero de Lácteos La Unión.</p>
         <div class="admin-shortcuts" aria-label="Módulos de administración">
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">📊</span><span class="shortcut-copy"><strong>Resumen financiero</strong><small>Vista general de ingresos, egresos y saldos.</small><span class="shortcut-status">En preparación</span></span></button>
-          <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">🏦</span><span class="shortcut-copy"><strong>Caja y Bancos</strong><small>Cuentas, efectivo, transferencias y movimientos.</small><span class="shortcut-status">En preparación</span></span></button>
+          <button type="button" data-admin-action="cash-bank"><span class="shortcut-icon" aria-hidden="true">🏦</span><span class="shortcut-copy"><strong>Caja y Bancos</strong><small>Cuentas, saldos, aportes y garantías.</small><span class="shortcut-status">Disponible</span></span></button>
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">💰</span><span class="shortcut-copy"><strong>Cobros</strong><small>Seguimiento de saldos y cuentas por cobrar.</small><span class="shortcut-status">En preparación</span></span></button>
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">🧾</span><span class="shortcut-copy"><strong>Pagos</strong><small>Vencimientos y cuentas pendientes con proveedores.</small><span class="shortcut-status">En preparación</span></span></button>
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">📉</span><span class="shortcut-copy"><strong>Gastos</strong><small>Registro y clasificación de gastos del negocio.</small><span class="shortcut-status">En preparación</span></span></button>
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">📈</span><span class="shortcut-copy"><strong>Rentabilidad</strong><small>Costos, márgenes y resultado del negocio.</small><span class="shortcut-status">En preparación</span></span></button>
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">📑</span><span class="shortcut-copy"><strong>Informes</strong><small>Consultas y reportes para analizar la actividad.</small><span class="shortcut-status">En preparación</span></span></button>
         </div>
+      </section>
+      <section id="financialTab" class="panel hidden">
+        <div class="row"><div><h2>Caja y Bancos</h2><p class="sub" style="margin:4px 0 0">Cuentas, saldos, aportes de socios y garantías comerciales.</p></div><button id="backToAdministration" type="button" class="secondary edit-button">← Administración</button></div>
+        <div id="financialMessage" class="message hidden" role="status"></div>
+        <h3 style="margin:20px 0 8px">Cuentas y saldos</h3>
+        <div id="financialAccountsList" class="list"><p class="muted">Cargando cuentas…</p></div>
+        <h3 style="margin:22px 0 8px">Garantías comerciales</h3>
+        <div id="financialGuaranteesList" class="list"><p class="muted">Cargando garantías…</p></div>
+        <h3 style="margin:22px 0 8px">Movimientos registrados</h3>
+        <div id="financialTransactionsList" class="list"><p class="muted">Cargando movimientos…</p></div>
       </section>
       <button id="backToMainMenu" type="button" class="secondary menu-back hidden">← Menú principal</button>
       <nav class="nav hidden" id="sectionNav" aria-label="Secciones">
@@ -1884,6 +1894,67 @@
         button.disabled=false; button.textContent="Guardar estado";
       }
     }
+    function financialItem(title, detail, amountText, statusText) {
+      const el=document.createElement("div");el.className="item";
+      const left=document.createElement("div");left.className="item-main";
+      const strong=document.createElement("strong");strong.textContent=title;
+      const small=document.createElement("small");small.textContent=detail;
+      left.append(strong,small);
+      const right=document.createElement("div");right.style.textAlign="right";
+      if(amountText){const amount=document.createElement("strong");amount.textContent=amountText;right.append(amount);}
+      if(statusText){const status=document.createElement("small");status.textContent=statusText;right.append(status);}
+      el.append(left,right);return el;
+    }
+    async function loadFinancialOverview() {
+      if(!isAdmin()) return;
+      const accountsEl=$("financialAccountsList"),guaranteesEl=$("financialGuaranteesList"),transactionsEl=$("financialTransactionsList");
+      accountsEl.innerHTML='<p class="muted">Cargando cuentas…</p>';
+      guaranteesEl.innerHTML='<p class="muted">Cargando garantías…</p>';
+      transactionsEl.innerHTML='<p class="muted">Cargando movimientos…</p>';
+      $("financialMessage").classList.add("hidden");
+      try {
+        const [accountsResult,guaranteesResult,transactionsResult]=await Promise.all([
+          db.from("financial_accounts").select("id,code,name,account_type,institution,holder_name,currency,opening_balance,opening_balance_status,active").order("name"),
+          db.from("supplier_guarantees").select("reference_code,supplier_name,amount,delivered_on,status,payment_method,account_holder_snapshot,notes").order("delivered_on",{ascending:false}),
+          db.from("financial_transactions").select("id,transaction_type,occurred_on,amount,category,description,account_id,notes").order("occurred_on",{ascending:false}).limit(100)
+        ]);
+        if(accountsResult.error) throw accountsResult.error;
+        if(guaranteesResult.error) throw guaranteesResult.error;
+        if(transactionsResult.error) throw transactionsResult.error;
+        const accounts=accountsResult.data||[],guarantees=guaranteesResult.data||[],transactions=transactionsResult.data||[];
+        const totals=new Map(accounts.map(a=>[a.id,Number(a.opening_balance||0)]));
+        transactions.forEach(t=>{
+          const sign=["income","transfer_in","capital_contribution"].includes(t.transaction_type)?1:
+            ["expense","transfer_out","partner_withdrawal","guarantee_delivery"].includes(t.transaction_type)?-1:0;
+          totals.set(t.account_id,(totals.get(t.account_id)||0)+sign*Number(t.amount||0));
+        });
+        accountsEl.innerHTML="";
+        if(!accounts.length) accountsEl.innerHTML='<p class="muted">No hay cuentas registradas.</p>';
+        accounts.forEach(a=>{
+          const balance=a.opening_balance_status==="confirmed"&&a.opening_balance!==null?money(totals.get(a.id)||0):"Saldo inicial pendiente";
+          const detail=[a.institution,a.account_type==="clearing"?"Registro contable externo":("Titular: "+(a.holder_name||"No informado"))].filter(Boolean).join(" · ");
+          accountsEl.append(financialItem(a.name,detail,balance,a.active?"Activa":"Inactiva"));
+        });
+        guaranteesEl.innerHTML="";
+        if(!guarantees.length) guaranteesEl.innerHTML='<p class="muted">No hay garantías registradas.</p>';
+        guarantees.forEach(g=>{
+          const status=({active:"Activa · recuperable",returned:"Devuelta",applied:"Aplicada a deuda"})[g.status]||g.status;
+          guaranteesEl.append(financialItem(g.supplier_name,"Entregada el "+new Date(g.delivered_on+"T12:00:00").toLocaleDateString("es-AR")+" · "+(g.notes||"Forma de pago no informada"),money(g.amount),status));
+        });
+        transactionsEl.innerHTML="";
+        if(!transactions.length) transactionsEl.innerHTML='<p class="muted">Todavía no hay movimientos registrados.</p>';
+        const accountNames=new Map(accounts.map(a=>[a.id,a.name]));
+        const labels={income:"Ingreso",expense:"Egreso",transfer_in:"Transferencia recibida",transfer_out:"Transferencia enviada",capital_contribution:"Aporte de capital",partner_withdrawal:"Retiro de socio",guarantee_delivery:"Entrega de garantía"};
+        transactions.forEach(t=>{
+          const detail=(t.description||"")+(t.notes?" · "+t.notes:"")+" · "+(accountNames.get(t.account_id)||"Cuenta")+" · "+new Date(t.occurred_on+"T12:00:00").toLocaleDateString("es-AR");
+          transactionsEl.append(financialItem(labels[t.transaction_type]||t.transaction_type,detail,money(t.amount),t.category||"Movimiento"));
+        });
+      } catch(error) {
+        accountsEl.innerHTML='<p class="muted">No se pudieron cargar los datos.</p>';
+        guaranteesEl.innerHTML="";transactionsEl.innerHTML="";
+        showMessage($("financialMessage"),"No se pudo cargar Caja y Bancos: "+(error.message||"Error desconocido"),"error");
+      }
+    }
     async function openSession(session) {
       const {data:profile,error}=await db.from("profiles").select("id,full_name,role,active").eq("id",session.user.id).single();
       if(error || !profile || !profile.active || !["admin","seller"].includes(profile.role)) {
@@ -1903,7 +1974,7 @@
       $("printRouteButton").classList.toggle("hidden",!admin);
       $("routePanel").classList.add("hidden");
       $("manualExistingCustomerTypeWrap").classList.add("hidden");
-      $("mainMenu").classList.remove("hidden");$("administrationMenu").classList.add("hidden");
+      $("mainMenu").classList.remove("hidden");$("administrationMenu").classList.add("hidden");$("financialTab").classList.add("hidden");
       $("sectionNav").classList.add("hidden");$("backToMainMenu").classList.add("hidden");
       ["dashboard","orders","purchases","products","customers","users"].forEach(t=>$(t+"Tab").classList.add("hidden"));
       await loadData();
@@ -2045,6 +2116,11 @@
       document.querySelectorAll("[data-tab]").forEach(btn=>btn.classList.toggle("hidden",btn.dataset.group!==group||(btn.hasAttribute("data-admin-only")&&!isAdmin())));
       const first=document.querySelector('[data-tab][data-group="'+group+'"]:not(.hidden)');if(first)first.click();
     }
+    $("backToAdministration").addEventListener("click",()=>{$("financialTab").classList.add("hidden");$("administrationMenu").classList.remove("hidden");});
+    document.querySelector('[data-admin-action="cash-bank"]').addEventListener("click",()=>{
+      if(!isAdmin()) return;
+      $("administrationMenu").classList.add("hidden");$("financialTab").classList.remove("hidden");loadFinancialOverview();
+    });
     document.querySelectorAll("[data-main-menu]").forEach(btn=>btn.addEventListener("click",()=>{
       const group=btn.dataset.mainMenu;
       if(group==="administration"){$("mainMenu").classList.add("hidden");$("sectionNav").classList.add("hidden");$("backToMainMenu").classList.add("hidden");$("administrationMenu").classList.remove("hidden");}
