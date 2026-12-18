@@ -247,9 +247,9 @@
               <div class="manual-row">
                 <div><label for="manualCustomerName">Nombre / razón social</label><input id="manualCustomerName" maxlength="180" required></div>
                 <div data-admin-only><label for="manualCustomerType">Tipo de cliente</label><select id="manualCustomerType"><option value="particular">Particular</option><option value="comercio" selected>Comercio</option></select></div>
-                <div><label for="manualCustomerPhone">Teléfono</label><input id="manualCustomerPhone" maxlength="40"></div>
+                <div><label for="manualCustomerPhone">Teléfono (opcional)</label><input id="manualCustomerPhone" maxlength="40"></div>
                 <div><label for="manualCustomerEmail">Correo (opcional)</label><input id="manualCustomerEmail" type="email" maxlength="180"></div>
-                <div class="wide"><label for="manualCustomerAddress">Domicilio</label><input id="manualCustomerAddress" maxlength="300"></div>
+                <div class="wide"><label for="manualCustomerAddress">Domicilio (opcional)</label><input id="manualCustomerAddress" maxlength="300"></div>
               </div>
               <div class="form-actions" style="margin-top:8px">
                 <button id="manualRegisterCustomerButton" type="button">Registrar cliente</button>
@@ -351,9 +351,9 @@
           <form id="customerEditForm">
             <label for="editCustomerName">Nombre / razón social</label><input id="editCustomerName" maxlength="180" required>
             <div class="manual-row">
-              <div><label for="editCustomerPhone">Teléfono</label><input id="editCustomerPhone" maxlength="40"></div>
+              <div><label for="editCustomerPhone">Teléfono (opcional)</label><input id="editCustomerPhone" maxlength="40"></div>
               <div><label for="editCustomerEmail">Correo electrónico</label><input id="editCustomerEmail" type="email" maxlength="180"></div>
-              <div class="wide"><label for="editCustomerAddress">Domicilio</label><input id="editCustomerAddress" maxlength="300"></div>
+              <div class="wide"><label for="editCustomerAddress">Domicilio (opcional)</label><input id="editCustomerAddress" maxlength="300"></div>
               <div data-admin-only><label for="editCustomerType">Tipo de cliente</label><select id="editCustomerType"><option value="particular">Particular</option><option value="comercio">Comercio</option></select></div>
             </div>
             <label for="editCustomerNotes">Observaciones (opcional)</label><textarea id="editCustomerNotes" maxlength="1000"></textarea>
@@ -1211,7 +1211,7 @@
         name,phone:phone||null,
         email:$("manualCustomerEmail").value.trim()||null,
         address:$("manualCustomerAddress").value.trim()||null,
-        customer_type:$("manualCustomerType").value,
+        customer_type:isAdmin()?$("manualCustomerType").value:"particular",
         created_by:userId
       };
       const {data,error}=await db.from("customers").insert(payload)
