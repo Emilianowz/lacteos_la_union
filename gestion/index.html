@@ -245,13 +245,14 @@
             <div class="form-actions" style="margin-top:8px"><button id="manualNewCustomerButton" class="secondary" type="button">+ Registrar cliente nuevo</button></div>
             <div id="manualNewCustomerPanel" class="hidden">
               <div class="manual-row">
-                <div><label for="manualCustomerName">Nombre / razón social</label><input id="manualCustomerName" maxlength="180"></div>
+                <div><label for="manualCustomerName">Nombre / razón social</label><input id="manualCustomerName" maxlength="180" required></div>
                 <div data-admin-only><label for="manualCustomerType">Tipo de cliente</label><select id="manualCustomerType"><option value="particular">Particular</option><option value="comercio" selected>Comercio</option></select></div>
                 <div><label for="manualCustomerPhone">Teléfono</label><input id="manualCustomerPhone" maxlength="40"></div>
                 <div><label for="manualCustomerEmail">Correo (opcional)</label><input id="manualCustomerEmail" type="email" maxlength="180"></div>
                 <div class="wide"><label for="manualCustomerAddress">Domicilio</label><input id="manualCustomerAddress" maxlength="300"></div>
               </div>
               <div class="form-actions" style="margin-top:8px">
+                <button id="manualRegisterCustomerButton" type="button">Registrar cliente</button>
                 <button id="manualCancelNewCustomerButton" class="secondary" type="button">Cancelar registro</button>
               </div>
             </div>
@@ -350,7 +351,7 @@
           <form id="customerEditForm">
             <label for="editCustomerName">Nombre / razón social</label><input id="editCustomerName" maxlength="180" required>
             <div class="manual-row">
-              <div><label for="editCustomerPhone">Teléfono</label><input id="editCustomerPhone" maxlength="40" required></div>
+              <div><label for="editCustomerPhone">Teléfono</label><input id="editCustomerPhone" maxlength="40"></div>
               <div><label for="editCustomerEmail">Correo electrónico</label><input id="editCustomerEmail" type="email" maxlength="180"></div>
               <div class="wide"><label for="editCustomerAddress">Domicilio</label><input id="editCustomerAddress" maxlength="300"></div>
               <div data-admin-only><label for="editCustomerType">Tipo de cliente</label><select id="editCustomerType"><option value="particular">Particular</option><option value="comercio">Comercio</option></select></div>
@@ -792,9 +793,9 @@
       const creating=!editingCustomerId;
       const button=$("saveCustomerButton");button.disabled=true;button.textContent=creating?"Registrando…":"Guardando…";
       try {
-        const payload={name:$("editCustomerName").value.trim(),phone:$("editCustomerPhone").value.trim(),email:$("editCustomerEmail").value.trim()||null,address:$("editCustomerAddress").value.trim()||null,notes:$("editCustomerNotes").value.trim()};
+        const payload={name:$("editCustomerName").value.trim(),phone:$("editCustomerPhone").value.trim()||null,email:$("editCustomerEmail").value.trim()||null,address:$("editCustomerAddress").value.trim()||null,notes:$("editCustomerNotes").value.trim()};
         if(isAdmin()) payload.customer_type=$("editCustomerType").value;
-        if(!payload.name||!payload.phone)throw new Error("Completá el nombre y el teléfono del cliente.");
+        if(!payload.name)throw new Error("Completá el nombre del cliente.");
         let data,error;
         if(creating) {
           const {data:duplicate,error:duplicateError}=await db.rpc("customer_duplicate_exists",{p_name:payload.name,p_phone:payload.phone});
@@ -1195,6 +1196,45 @@
       $("manualDeliveryFee").textContent=delivery==="envio"?(fee===0?"Envío a domicilio sin cargo.":"Costo de envío: "+manualPrice(fee)):"Retiro en el local: sin cargo.";
       $("manualGrandTotal").textContent="Total estimado: "+manualPrice(subtotal+fee);
     }
+    async function createManualCustomerFromOrderForm() {
+      const name=$("manualCustomerName").value.trim();
+      const phone=$("manualCustomerPhone").value.trim();
+      if(!name)throw new Error("Completá el nombre del cliente.");
+      const {data:duplicate,error:duplicateError}=await db.rpc("customer_duplicate_exists",{p_name:name,p_phone:phone||null});
+      if(duplicateError)throw duplicateError;
+      if(duplicate)throw new Error("Ya existe un cliente con ese nombre o con esos datos. Buscalo en la lista y seleccionalo para evitar duplicados.");
+      const {data:userData,error:userError}=await db.auth.getUser();
+      if(userError)throw userError;
+      const userId=userData.user?.id;
+      if(!userId)throw new Error("La sesión expiró. Volvé a ingresar.");
+      const payload={
+        name,phone:phone||null,
+        email:$("manualCustomerEmail").value.trim()||null,
+        address:$("manualCustomerAddress").value.trim()||null,
+        customer_type:$("manualCustomerType").value,
+        created_by:userId
+      };
+      const {data,error}=await db.from("customers").insert(payload)
+        .select("id,name,phone,email,address,customer_type,notes").single();
+      if(error)throw error;
+      customersCache.push(data);
+      fillManualOrderOptions();
+      renderCustomers();
+      return data;
+    }
+    async function registerManualCustomerOnly() {
+      const button=$("manualRegisterCustomerButton");
+      button.disabled=true;button.textContent="Registrando…";
+      try {
+        const customer=await createManualCustomerFromOrderForm();
+        closeManualOrder();
+        showMessage($("statusMessage"),"Cliente "+customer.name+" registrado correctamente. Ya está disponible para futuros pedidos.","ok");
+      } catch(error) {
+        showMessage($("manualOrderMessage"),"No se pudo registrar el cliente: "+(error.message||"Error desconocido"),"error");
+      } finally {
+        button.disabled=false;button.textContent="Registrar cliente";
+      }
+    }
     async function saveManualOrder(event) {
       event.preventDefault();
       const button=$("manualSaveOrder");button.disabled=true;button.textContent="Guardando…";
@@ -1205,15 +1245,7 @@
         if(!userId)throw new Error("La sesión expiró. Volvé a ingresar.");
         if(isNew) {
           if(editingOrderId)throw new Error("No se puede cambiar el cliente desde la edición de un pedido.");
-          const name=$("manualCustomerName").value.trim(),phone=$("manualCustomerPhone").value.trim();
-          if(!name||!phone)throw new Error("Completá el nombre y el teléfono del cliente.");
-          const {data:duplicate,error:duplicateError}=await db.rpc("customer_duplicate_exists",{p_name:name,p_phone:phone});
-          if(duplicateError)throw duplicateError;
-          if(duplicate)throw new Error("Ya existe un cliente con ese nombre y teléfono. Buscalo en la lista y seleccionalo para evitar duplicados.");
-          const payload={name,phone,email:$("manualCustomerEmail").value.trim()||null,address:$("manualCustomerAddress").value.trim()||null,customer_type:$("manualCustomerType").value,created_by:userId};
-          const created=await db.from("customers").insert(payload).select("id,name,phone,email,address,customer_type,notes").single();
-          if(created.error)throw created.error;
-          customer=created.data;customersCache.push(customer);fillManualOrderOptions();
+          customer=await createManualCustomerFromOrderForm();
           $("manualCustomerSelect").value=customer.id;
         } else if(!customer) throw new Error("Seleccioná un cliente.");
         if(!manualCart.length)throw new Error("Agregá al menos un producto al pedido.");
@@ -1226,7 +1258,7 @@
         const discountAmount=0;
         const deliveryFee=0;
         const orderPayload={
-          customer_id:customer.id||null,customer_name:customer.name,customer_phone:customer.phone,customer_email:customer.email||null,
+          customer_id:customer.id||null,customer_name:customer.name,customer_phone:customer.phone||"",customer_email:customer.email||null,
           delivery_type:delivery,delivery_address:delivery==="envio"?address:null,payment_method:$("manualPayment").value,
           subtotal,discount_percent:discountPercent,discount_amount:discountAmount,delivery_fee:deliveryFee,
           total:subtotal+deliveryFee,notes:$("manualOrderNotes").value.trim()
@@ -1897,6 +1929,7 @@
       $("manualOrderMessage").className="message hidden";
     }
     $("manualCancelNewCustomerButton").addEventListener("click",cancelManualNewCustomer);
+    $("manualRegisterCustomerButton").addEventListener("click",registerManualCustomerOnly);
     $("manualNewCustomerButton").addEventListener("click",()=>{
       $("manualNewCustomerPanel").classList.toggle("hidden");
       const isNew=!$("manualNewCustomerPanel").classList.contains("hidden");
