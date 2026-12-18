@@ -850,7 +850,7 @@
       renderFilteredOrders();
       renderProducts();
       renderCustomers();
-      if(!$("purchaseDate").value) $("purchaseDate").value=localDateInput(new Date());
+      if(!$("purchaseDate").value) $("purchaseDate").value=businessDateInput();
       syncPurchaseDateShortcuts();
       if(isAdmin()) { await loadPurchaseList(); await loadUsers(); }
       $("statusMessage").className="message hidden";
@@ -1024,6 +1024,7 @@
     let creatingUrgentOrder=false;
     function localDateInput(value){const d=value instanceof Date?value:new Date(value);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
     function shiftDateInput(value,days){const p=value.split("-").map(Number),d=new Date(p[0],p[1]-1,p[2]);d.setDate(d.getDate()+days);return localDateInput(d);}
+    function businessDateInput(value=new Date()){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"}).formatToParts(value);const get=type=>parts.find(p=>p.type===type)?.value||"";const date=`${get("year")}-${get("month")}-${get("day")}`;return Number(get("hour"))<1?shiftDateInput(date,-1):date;}
     function openManualOrder(isUrgent=false) {
       editingOrderId=null;editingOrderItemIds=[];editingGuestCustomer=null;creatingUrgentOrder=!!isUrgent;
       $("manualOrderTitle").textContent=isUrgent?"Nuevo pedido de urgencia":"Nuevo pedido manual";$("manualSaveOrder").textContent=isUrgent?"Guardar pedido de urgencia":"Guardar pedido";
@@ -1464,7 +1465,7 @@
         $("purchaseListMeta").textContent=orders.length+" pedidos · "+purchaseRowsCache.length+" renglones. Incluye todos los estados.";updatePurchaseStatus(day);renderPurchaseCategory();
       }catch(e){target.textContent="No se pudo cargar la lista: "+(e.message||"Error desconocido");}
     }
-    function updatePurchaseStatus(day){const today=localDateInput(new Date()),open=day>=shiftDateInput(today,-1);$("purchaseListStatus").textContent=open?"ABIERTA · permite pedidos urgentes":"CERRADA · solo consulta e historial";$("purchaseListStatus").style.color=open?"#21613a":"#922d27";}
+    function updatePurchaseStatus(day){const today=businessDateInput(),open=day>=shiftDateInput(today,-1);$("purchaseListStatus").textContent=open?"ABIERTA · permite pedidos urgentes":"CERRADA · solo consulta e historial";$("purchaseListStatus").style.color=open?"#21613a":"#922d27";}
     function purchaseGroupedRows(){
       const grouped=new Map(),cat=PURCHASE_CATEGORIES[purchaseCategory].match;
       purchaseRowsCache.filter(i=>String(i.categoryName).toLowerCase()===cat).forEach(i=>{
@@ -1908,8 +1909,8 @@
     $("editOrderButton").addEventListener("click",openOrderForEditing);
     $("newOrderButton").addEventListener("click",()=>openManualOrder(false));
     $("urgentOrderButton").addEventListener("click",()=>openManualOrder(true));
-    function syncPurchaseDateShortcuts(){const today=localDateInput(new Date()),yesterday=shiftDateInput(today,-1),selected=$("purchaseDate").value;document.querySelectorAll("[data-purchase-shortcut]").forEach(btn=>btn.classList.toggle("active",(btn.dataset.purchaseShortcut==="today"&&selected===today)||(btn.dataset.purchaseShortcut==="yesterday"&&selected===yesterday)));}
-    document.querySelectorAll("[data-purchase-shortcut]").forEach(btn=>btn.addEventListener("click",()=>{$("purchaseDate").value=btn.dataset.purchaseShortcut==="today"?localDateInput(new Date()):shiftDateInput(localDateInput(new Date()),-1);syncPurchaseDateShortcuts();loadPurchaseList();}));
+    function syncPurchaseDateShortcuts(){const today=businessDateInput(),yesterday=shiftDateInput(today,-1),selected=$("purchaseDate").value;document.querySelectorAll("[data-purchase-shortcut]").forEach(btn=>btn.classList.toggle("active",(btn.dataset.purchaseShortcut==="today"&&selected===today)||(btn.dataset.purchaseShortcut==="yesterday"&&selected===yesterday)));}
+    document.querySelectorAll("[data-purchase-shortcut]").forEach(btn=>btn.addEventListener("click",()=>{$("purchaseDate").value=btn.dataset.purchaseShortcut==="today"?businessDateInput():shiftDateInput(businessDateInput(),-1);syncPurchaseDateShortcuts();loadPurchaseList();}));
     $("purchaseDate").addEventListener("change",()=>{syncPurchaseDateShortcuts();loadPurchaseList();});$("purchasePdfButton").addEventListener("click",generatePurchasePdf);
     document.querySelectorAll("[data-purchase-category]").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll("[data-purchase-category]").forEach(b=>b.classList.toggle("active",b===btn));purchaseCategory=btn.dataset.purchaseCategory;renderPurchaseCategory();}));
     $("manualCancelOrder").addEventListener("click",closeManualOrder);
