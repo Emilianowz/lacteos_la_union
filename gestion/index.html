@@ -255,6 +255,7 @@
                 <button id="manualRegisterCustomerButton" type="button">Registrar cliente</button>
                 <button id="manualCancelNewCustomerButton" class="secondary" type="button">Cancelar registro</button>
               </div>
+              <div id="manualCustomerMessage" class="message hidden" role="alert" style="margin-top:8px"></div>
             </div>
             <div id="manualExistingCustomerInfo" class="field-help"></div>
             <div id="manualExistingCustomerTypeWrap" class="hidden">
@@ -278,6 +279,7 @@
               <select id="manualProductSelect" class="hidden" aria-hidden="true" tabindex="-1"><option value="">Seleccioná un producto…</option></select>
               <div id="manualProductControls"></div>
               <div class="form-actions"><button id="manualAddProduct" type="button">Agregar al pedido</button></div>
+              <div id="manualProductMessage" class="message hidden" role="alert" style="margin-top:8px"></div>
             </div>
             <h3 style="margin-top:16px">Productos del pedido</h3>
             <div id="manualCart"><p class="muted">Todavía no agregaste productos.</p></div>
@@ -1230,7 +1232,7 @@
         closeManualOrder();
         showMessage($("statusMessage"),"Cliente "+customer.name+" registrado correctamente. Ya está disponible para futuros pedidos.","ok");
       } catch(error) {
-        showMessage($("manualOrderMessage"),"No se pudo registrar el cliente: "+(error.message||"Error desconocido"),"error");
+        showMessage($("manualCustomerMessage"),"No se pudo registrar el cliente: "+(error.message||"Error desconocido"),"error");
       } finally {
         button.disabled=false;button.textContent="Registrar cliente";
       }
@@ -1309,7 +1311,9 @@
           showMessage($("statusMessage"),"Pedido #"+order.order_number+" guardado correctamente.","ok");
         }
       } catch(error) {
-        showMessage($("manualOrderMessage"),error.message||"No se pudo guardar el pedido.","error");
+        const message=error.message||"No se pudo guardar el pedido.";
+        if(message.includes("Ya existe un cliente")) showMessage($("manualCustomerMessage"),message,"error");
+        else showMessage($("manualOrderMessage"),message,"error");
       } finally {button.disabled=false;button.textContent=editingOrderId?"Guardar cambios":"Guardar pedido";}
     }
     async function openOrderForEditing() {
@@ -1939,6 +1943,8 @@
       else cancelManualNewCustomer();
       updateManualTotals();
     });
+    $("manualCustomerName").addEventListener("input",()=>{$("manualCustomerMessage").className="message hidden";});
+    $("manualCustomerPhone").addEventListener("input",()=>{$("manualCustomerMessage").className="message hidden";});
     $("manualCustomerSearch").addEventListener("input",()=>{
       $("manualCustomerSelect").value="";
       renderManualCustomerOptions();
@@ -1969,11 +1975,15 @@
     });
     $("manualDeliveryType").addEventListener("change",updateManualTotals);
     $("manualProductSearch").addEventListener("input",()=>{
+      $("manualProductMessage").className="message hidden";
       $("manualProductSelect").value="";
       $("manualProductControls").innerHTML="";
       renderManualProductOptions();
     });
-    $("manualProductSelect").addEventListener("change",renderManualProductControls);
+    $("manualProductSelect").addEventListener("change",()=>{
+      $("manualProductMessage").className="message hidden";
+      renderManualProductControls();
+    });
     $("manualAddProduct").addEventListener("click",()=>{
       try {
         manualCart.push(readManualProductLine());
@@ -1983,7 +1993,8 @@
         $("manualProductSuggestions").classList.add("hidden");
         $("manualProductSuggestions").innerHTML="";
         $("manualProductControls").innerHTML="";
-      } catch(error){showMessage($("manualOrderMessage"),error.message,"error");}
+        $("manualProductMessage").className="message hidden";
+      } catch(error){showMessage($("manualProductMessage"),error.message,"error");}
     });
     $("manualOrderForm").addEventListener("submit",saveManualOrder);
     $("closeOrderDetail").addEventListener("click",()=>{
