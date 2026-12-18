@@ -522,7 +522,7 @@
       $("productName").value = product?.name || "";
       $("productDescription").value = product?.description || "";
       $("productMode").value = product?.sale_mode === "weight" && product?.selection_config?.quantity_action === "weighted_piece" ? "weight_piece" : (product?.sale_mode || "unit");
-      $("productUnit").value = productUnitLabel(product);
+      $("productUnit").value = isBlueCheese ? "horma" : productUnitLabel(product);
       $("productPrice").value = product?.price ?? (product?.sale_mode === "unit" ? 0 : "");
       $("productKgPrice").value = product?.price_per_kg ?? "";
       $("productHundredPrice").value = product?.price_per_100g ?? "";
