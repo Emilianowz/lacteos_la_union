@@ -1013,9 +1013,16 @@
       $("manualExistingCustomerTypeWrap").classList.toggle("hidden",isNew||!customer||!isAdmin());
       if(isNew) {
         $("manualDeliveryType").disabled=$("manualCustomerType").value==="comercio";
+        $("manualDeliveryAddressWrap").classList.toggle("hidden",$("manualDeliveryType").value!=="envio");
+        updateManualTotals();
         return;
       }
-      if(!customer) { $("manualDeliveryType").disabled=false; updateManualTotals(); return; }
+      if(!customer) {
+        $("manualDeliveryType").disabled=false;
+        $("manualDeliveryAddressWrap").classList.toggle("hidden",$("manualDeliveryType").value!=="envio");
+        updateManualTotals();
+        return;
+      }
       const isBusiness=customer.customer_type==="comercio";
       $("manualExistingCustomerType").value=customer.customer_type||"particular";
       $("manualExistingCustomerInfo").textContent=isBusiness?"Comercio · Envío a domicilio sin cargo.":"Cliente particular.";
