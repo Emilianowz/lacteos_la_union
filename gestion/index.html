@@ -269,6 +269,11 @@
               <div><label for="manualDeliveryType">Entrega</label><select id="manualDeliveryType"><option value="envio">Envío a domicilio</option><option value="retiro">Retiro</option></select></div>
               <div><label for="manualPayment">Forma de pago</label><select id="manualPayment"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="debito">Débito</option><option value="contrafactura">A contrafactura (paga el pedido anterior al recibir el próximo)</option></select></div>
             </div>
+            <div id="manualDeliveryAddressWrap" class="wide">
+              <label for="manualDeliveryAddress">Domicilio de entrega</label>
+              <input id="manualDeliveryAddress" maxlength="300" autocomplete="street-address" placeholder="Ingresá el domicilio para este pedido">
+              <p class="field-help">Podés usar un domicilio distinto o completar uno aunque el cliente no tenga domicilio en su ficha.</p>
+            </div>
             <div class="manual-product-config">
               <h3>Agregar productos</h3>
               <label for="manualProductSearch">Producto del catálogo</label>
@@ -1016,6 +1021,8 @@
       $("manualExistingCustomerInfo").textContent=isBusiness?"Comercio · Envío a domicilio sin cargo.":"Cliente particular.";
       $("manualDeliveryType").value=isBusiness?"envio":$("manualDeliveryType").value;
       $("manualDeliveryType").disabled=isBusiness;
+      $("manualDeliveryAddress").value=customer.address||"";
+      $("manualDeliveryAddressWrap").classList.toggle("hidden",$("manualDeliveryType").value!=="envio");
       updateManualTotals();
     }
     function manualPrice(n) {
@@ -1230,8 +1237,19 @@
       button.disabled=true;button.textContent="Registrando…";
       try {
         const customer=await createManualCustomerFromOrderForm();
-        closeManualOrder();
-        showMessage($("statusMessage"),"Cliente "+customer.name+" registrado correctamente. Ya está disponible para futuros pedidos.","ok");
+        $("manualNewCustomerPanel").classList.add("hidden");
+        $("manualNewCustomerButton").classList.remove("hidden");
+        $("manualCustomerSelect").disabled=false;
+        $("manualCustomerSearch").disabled=false;
+        $("manualCustomerSelect").value=customer.id;
+        $("manualCustomerSearch").value=customer.name;
+        $("manualCustomerSuggestions").classList.add("hidden");
+        $("manualCustomerSuggestions").innerHTML="";
+        $("manualCustomerMessage").className="message hidden";
+        $("manualDeliveryAddress").value=customer.address||"";
+        updateManualCustomerFields();
+        $("manualCustomerSearch").focus();
+        showMessage($("manualOrderMessage"),"Cliente "+customer.name+" registrado y seleccionado. Podés continuar cargando el pedido.", "ok");
       } catch(error) {
         showMessage($("manualCustomerMessage"),"No se pudo registrar el cliente: "+(error.message||"Error desconocido"),"error");
       } finally {
@@ -1254,8 +1272,8 @@
         if(!manualCart.length)throw new Error("Agregá al menos un producto al pedido.");
         const isBusiness=customer.customer_type==="comercio";
         const delivery=isBusiness?"envio":$("manualDeliveryType").value;
-        const address=String(customer.address||"").trim();
-        if(delivery==="envio"&&!address)throw new Error("El cliente no tiene un domicilio registrado en su ficha. Actualizá sus datos antes de crear el pedido.");
+        const address=String($("manualDeliveryAddress").value||customer.address||"").trim();
+        if(delivery==="envio"&&!address)throw new Error("Ingresá el domicilio de entrega para este pedido.");
         const subtotal=manualCart.reduce((sum,item)=>sum+(item.line_total===null?0:Number(item.line_total)),0);
         const discountPercent=0;
         const discountAmount=0;
@@ -1347,6 +1365,8 @@
       }
       $("manualDeliveryType").value=order.delivery_type||"envio";
       $("manualDeliveryType").disabled=selectedManualCustomer()?.customer_type==="comercio";
+      $("manualDeliveryAddress").value=order.delivery_address||selectedManualCustomer()?.address||"";
+      $("manualDeliveryAddressWrap").classList.toggle("hidden",$("manualDeliveryType").value!=="envio");
       $("manualPayment").value=order.payment_method||"efectivo";
       $("manualOrderNotes").value=order.notes||"";
       manualCart=items.map(item=>{
@@ -1974,7 +1994,12 @@
       else $("manualDeliveryType").disabled=false;
       updateManualTotals();
     });
-    $("manualDeliveryType").addEventListener("change",updateManualTotals);
+    $("manualDeliveryType").addEventListener("change",()=>{
+      const customer=selectedManualCustomer();
+      if(customer && !$("manualDeliveryAddress").value.trim())$("manualDeliveryAddress").value=customer.address||"";
+      $("manualDeliveryAddressWrap").classList.toggle("hidden",$("manualDeliveryType").value!=="envio");
+      updateManualTotals();
+    });
     $("manualProductSearch").addEventListener("input",()=>{
       $("manualProductMessage").className="message hidden";
       $("manualProductSelect").value="";
