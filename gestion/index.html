@@ -1100,17 +1100,21 @@
       const p=productsCache.find(x=>x.id===$("manualProductSelect").value);
       if(!p)return;
       const cfg=p.selection_config||{};
-      const selectors=Array.isArray(cfg.selectors)?[...cfg.selectors]:[];
-      if(p.sku==="quesos-porcion_azul_monto") {
-        if(!selectors[0]) selectors[0]={id:"sel_azul_monto",options:[{"value":"3000","label":"$3.000"},{"value":"6000","label":"$6.000"},{"value":"9000","label":"$9.000"},{"value":"12000","label":"$12.000"},{"value":"18000","label":"$18.000"},{"value":"24000","label":"$24.000"},{"value":"36000","label":"$36.000"},{"value":"48000","label":"$48.000"}]};
-        if(!selectors[1]) selectors[1]={id:"sel_azul_grs",options:[{"value":"250","label":"250 gr"},{"value":"500","label":"500 gr"},{"value":"750","label":"750 gr"},{"value":"1000","label":"1 kg"},{"value":"1500","label":"1,5 kg"},{"value":"2000","label":"2 kg"},{"value":"2500","label":"2,5 kg"}]};
-        selectors[2]={id:"sel_azul_horma",options:[{"value":"1/4","label":"1/4 de horma"},{"value":"1/2","label":"1/2 horma"},{"value":"1","label":"1 horma completa"}]};
+      let selectors=Array.isArray(cfg.selectors)?[...cfg.selectors]:[];
+      const isBlueCheese=p.sku==="quesos-porcion_azul_monto";
+      if(isBlueCheese) {
+        selectors=[
+          {id:"sel_azul_monto",options:[{"value":"3000","label":"$3.000"},{"value":"6000","label":"$6.000"},{"value":"9000","label":"$9.000"},{"value":"12000","label":"$12.000"},{"value":"18000","label":"$18.000"},{"value":"24000","label":"$24.000"},{"value":"36000","label":"$36.000"},{"value":"48000","label":"$48.000"}]},
+          {id:"sel_azul_grs",options:[{"value":"250","label":"250 gr"},{"value":"500","label":"500 gr"},{"value":"750","label":"750 gr"},{"value":"1000","label":"1 kg"},{"value":"1500","label":"1,5 kg"},{"value":"2000","label":"2 kg"},{"value":"2500","label":"2,5 kg"}]},
+          {id:"sel_azul_horma",options:[{"value":"1/4","label":"1/4 de horma"},{"value":"1/2","label":"1/2 horma"},{"value":"1","label":"1 horma completa"}]}
+        ];
       }
       const wrap=document.createElement("div");wrap.className="manual-row";
-      if(p.sku==="quesos-porcion_azul_monto") {
+      if(isBlueCheese || p.sale_mode==="portion") {
         selectors.forEach((sel,i)=>{
           const box=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select");
-          label.textContent=i===0?"Importe estimado":i===1?"Peso estimado":"Forma";select.id="manualProductSelector"+i;
+          label.textContent=i===0?"Importe estimado":i===1?"Peso estimado":"Forma";
+          select.id="manualProductSelector"+i;
           const empty=document.createElement("option");empty.value="";empty.textContent="No seleccionar";select.append(empty);
           (sel.options||[]).forEach(o=>{const opt=document.createElement("option");opt.value=o.value;opt.textContent=o.label;select.append(opt);});
           box.append(label,select);wrap.append(box);
@@ -1141,18 +1145,10 @@
           const box=document.createElement("div");box.innerHTML='<label for="manualProductQty">Gramos</label><input id="manualProductQty" type="number" min="1" step="1">';
           wrap.append(box);
         }
-      } else if(p.sale_mode==="portion") {
-        selectors.forEach((sel,i)=>{
-          const box=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select");
-          label.textContent=i===0?"Importe estimado":i===1?"Peso estimado":"Forma";select.id="manualProductSelector"+i;
-          const empty=document.createElement("option");empty.value="";empty.textContent="No seleccionar";select.append(empty);
-          (sel.options||[]).forEach(o=>{const opt=document.createElement("option");opt.value=o.value;opt.textContent=o.label;select.append(opt);});
-          box.append(label,select);wrap.append(box);
-        });
       }
       target.append(wrap);
       const hint=document.createElement("p");hint.className="field-help";
-      hint.textContent=p.sku==="quesos-porcion_azul_monto"?"Elegí una sola alternativa: importe, peso estimado o fracción de horma. El importe final se confirma al pesar.":p.sale_mode==="weight"?"El importe final de este producto se confirma al pesarlo.":p.sale_mode==="portion"?"Elegí una sola alternativa: importe, peso estimado o fracción de horma. El importe final se confirma al pesar.":"";
+      hint.textContent=isBlueCheese?"Elegí una sola alternativa: importe, peso estimado o fracción de horma. El importe final se confirma al pesar.":p.sale_mode==="weight"?"El importe final de este producto se confirma al pesarlo.":p.sale_mode==="portion"?"Elegí una sola alternativa: importe, peso estimado o fracción de horma. El importe final se confirma al pesar.":"";
       target.append(hint);
     }
     function readManualProductLine() {
