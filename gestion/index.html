@@ -1152,7 +1152,7 @@
       }
       target.append(wrap);
       const hint=document.createElement("p");hint.className="field-help";
-      hint.textContent=p.sale_mode==="weight"?"El importe final de este producto se confirma al pesarlo.":p.sale_mode==="portion"?"Elegí una sola alternativa: importe, peso estimado o fracción de horma. El importe final se confirma al pesar.":"";
+      hint.textContent=p.sku==="quesos-porcion_azul_monto"?"Elegí una sola alternativa: importe, peso estimado o fracción de horma. El importe final se confirma al pesar.":p.sale_mode==="weight"?"El importe final de este producto se confirma al pesarlo.":p.sale_mode==="portion"?"Elegí una sola alternativa: importe, peso estimado o fracción de horma. El importe final se confirma al pesar.":"";
       target.append(hint);
     }
     function readManualProductLine() {
@@ -1160,11 +1160,11 @@
       if(!p)throw new Error("Seleccioná un producto.");
       const cfg=p.selection_config||{},selectors=Array.isArray(cfg.selectors)?cfg.selectors:[];
       let quantity=1,unitPrice=null,lineTotal=null,unitLabel=productUnitLabel(p),details={};
-      if(p.sale_mode==="unit") {
+      if(p.sale_mode==="unit" && p.sku!=="quesos-porcion_azul_monto") {
         quantity=Number($("manualProductQty")?.value||0);
         if(!Number.isInteger(quantity)||quantity<1)throw new Error("La cantidad debe ser un número entero de al menos 1 unidad.");
         unitPrice=Number(p.sale_price ?? p.price);lineTotal=quantity*unitPrice;
-      } else if(p.sale_mode==="sliced") {
+      } else if(p.sale_mode==="sliced" && p.sku!=="quesos-porcion_azul_monto") {
         const grams=Number($("manualProductSelector0")?.value||$("manualProductQty")?.value||0);
         if(!grams)throw new Error("Seleccioná la cantidad en gramos.");
         quantity=grams;unitLabel="g";unitPrice=Number(p.sale_price_per_100g ?? p.price_per_100g);lineTotal=grams/100*unitPrice;
