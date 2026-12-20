@@ -518,7 +518,7 @@
       const isBlueCheese = product?.sku === "quesos-porcion_azul_monto";
       $("productUnitLabel").textContent=isBlueCheese?"Forma":"Unidad / presentación";
       $("productHormFractionField").classList.toggle("hidden", !isBlueCheese);
-      $("productHormFractionEnabled").checked = isBlueCheese;
+      $("productHormFractionEnabled").checked = isBlueCheese && product?.selection_config?.horm_fraction_enabled !== false;
       $("productFormTitle").textContent = product ? "Editar producto" : "Nuevo producto";
       $("productName").value = product?.name || "";
       $("productDescription").value = product?.description || "";
