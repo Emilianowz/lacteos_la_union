@@ -1109,8 +1109,24 @@
           {id:"sel_azul_horma",options:[{"value":"1/4","label":"1/4 de horma"},{"value":"1/2","label":"1/2 horma"},{"value":"1","label":"1 horma completa"}]}
         ];
       }
-      const wrap=document.createElement("div");wrap.className="manual-row";
-      if(isBlueCheese || p.sale_mode==="portion") {
+      const wrap=document.createElement("div");
+      if(isBlueCheese) {
+        wrap.style.cssText="display:block!important;width:100%;visibility:visible!important;opacity:1!important";
+        selectors.forEach((sel,i)=>{
+          const box=document.createElement("div");
+          box.style.cssText="display:block!important;width:100%;margin:10px 0;visibility:visible!important";
+          const label=document.createElement("label");
+          label.textContent=i===0?"Importe estimado":i===1?"Peso estimado":"Forma";
+          label.style.cssText="display:block!important;margin:10px 0 6px;font-weight:650";
+          const select=document.createElement("select");
+          select.id="manualProductSelector"+i;
+          select.style.cssText="display:block!important;visibility:visible!important;opacity:1!important;width:100%;min-height:46px;padding:12px;border:1px solid #cbd6e0;border-radius:10px;background:#fff;color:#172b3d;font:inherit";
+          const empty=document.createElement("option");empty.value="";empty.textContent="No seleccionar";select.append(empty);
+          (sel.options||[]).forEach(o=>{const opt=document.createElement("option");opt.value=o.value;opt.textContent=o.label;select.append(opt);});
+          box.append(label,select);wrap.append(box);
+        });
+      } else if(p.sale_mode==="portion") {
+        wrap.className="manual-row";
         selectors.forEach((sel,i)=>{
           const box=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select");
           label.textContent=i===0?"Importe estimado":i===1?"Peso estimado":"Forma";
