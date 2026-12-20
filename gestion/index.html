@@ -390,7 +390,7 @@
               <div class="wide"><label for="productName">Nombre del producto</label><input id="productName" maxlength="180" required></div>
               <div><label for="productCategory">Categoría</label><select id="productCategory" style="width:100%;padding:13px 12px;border:1px solid #cbd6e0;border-radius:10px;background:#fff;font:inherit" required></select></div>
               <div><label for="productMode">Modalidad de venta</label><select id="productMode" style="width:100%;padding:13px 12px;border:1px solid #cbd6e0;border-radius:10px;background:#fff;font:inherit"><option value="unit">Por unidad</option><option value="weight">Por peso</option><option value="weight_piece">Por unidad con peso variable</option><option value="portion">Por porción</option><option value="sliced">Cortado en fetas</option></select></div>
-              <div><label for="productUnit">Unidad / presentación</label><input id="productUnit" maxlength="40" placeholder="unidad, horma, barra, pieza…"></div>
+              <div><label id="productUnitLabel" for="productUnit">Unidad / presentación</label><input id="productUnit" maxlength="40" placeholder="unidad, horma, barra, pieza…"></div>
               <div id="productHormFractionField" class="wide hidden">
                 <label class="checkline"><input id="productHormFractionEnabled" type="checkbox"> Ofrecer selector de fracción de horma en los pedidos</label>
                 <p class="field-help">Queso Azul: permite elegir 1/4 de horma, 1/2 horma o 1 horma completa. El peso real se carga al preparar el pedido.</p>
@@ -516,6 +516,7 @@
       $("productId").value = product?.id || "";
       $("productSku").value = product?.sku || "";
       const isBlueCheese = product?.sku === "quesos-porcion_azul_monto";
+      $("productUnitLabel").textContent=isBlueCheese?"Forma":"Unidad / presentación";
       $("productHormFractionField").classList.toggle("hidden", !isBlueCheese);
       $("productHormFractionEnabled").checked = isBlueCheese;
       $("productFormTitle").textContent = product ? "Editar producto" : "Nuevo producto";
@@ -747,7 +748,7 @@
             const index=selectors.findIndex(sel=>sel?.id==="sel_azul_horma");
             if(index>=0) selectors.splice(index,1);
           }
-          config={...config,selectors};
+          config={...config,selectors,horm_fraction_enabled:$("productHormFractionEnabled").checked};
         }
         const payload={
           category_id:$("productCategory").value,
@@ -1103,7 +1104,6 @@
       if(p.sku==="quesos-porcion_azul_monto") {
         if(!selectors[0]) selectors[0]={id:"sel_azul_monto",options:[{"value":"3000","label":"$3.000"},{"value":"6000","label":"$6.000"},{"value":"9000","label":"$9.000"},{"value":"12000","label":"$12.000"},{"value":"18000","label":"$18.000"},{"value":"24000","label":"$24.000"},{"value":"36000","label":"$36.000"},{"value":"48000","label":"$48.000"}]};
         if(!selectors[1]) selectors[1]={id:"sel_azul_grs",options:[{"value":"250","label":"250 gr"},{"value":"500","label":"500 gr"},{"value":"750","label":"750 gr"},{"value":"1000","label":"1 kg"},{"value":"1500","label":"1,5 kg"},{"value":"2000","label":"2 kg"},{"value":"2500","label":"2,5 kg"}]};
-        selectors[2]={id:"sel_azul_horma",options:[{"value":"1/4","label":"1/4 de horma"},{"value":"1/2","label":"1/2 horma"},{"value":"1","label":"1 horma completa"}]};
       }
       const wrap=document.createElement("div");wrap.className="manual-row";
       if(p.sale_mode==="unit" || (p.sale_mode==="weight" && cfg.quantity_stepper)) {
@@ -1135,7 +1135,7 @@
       } else if(p.sale_mode==="portion") {
         selectors.forEach((sel,i)=>{
           const box=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select");
-          label.textContent=i===0?"Importe estimado":i===1?"Peso estimado":"Por horma";select.id="manualProductSelector"+i;
+          label.textContent=i===0?"Importe estimado":i===1?"Peso estimado":"Forma";select.id="manualProductSelector"+i;
           const empty=document.createElement("option");empty.value="";empty.textContent="No seleccionar";select.append(empty);
           (sel.options||[]).forEach(o=>{const opt=document.createElement("option");opt.value=o.value;opt.textContent=o.label;select.append(opt);});
           box.append(label,select);wrap.append(box);
