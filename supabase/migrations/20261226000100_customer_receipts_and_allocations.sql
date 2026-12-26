@@ -44,16 +44,14 @@ alter table public.customer_receipts enable row level security;
 alter table public.customer_receipt_allocations enable row level security;
 
 drop policy if exists "customer_receipts_admin_only" on public.customer_receipts;
-create policy "customer_receipts_admin_only" on public.customer_receipts
-  for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+create policy "customer_receipts_admin_read" on public.customer_receipts
+  for select to authenticated
+  using (public.is_admin());
 
 drop policy if exists "customer_receipt_allocations_admin_only" on public.customer_receipt_allocations;
-create policy "customer_receipt_allocations_admin_only" on public.customer_receipt_allocations
-  for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+create policy "customer_receipt_allocations_admin_read" on public.customer_receipt_allocations
+  for select to authenticated
+  using (public.is_admin());
 
 create or replace function public.register_customer_receipt(
   p_customer_id uuid,
