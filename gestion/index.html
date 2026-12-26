@@ -2070,7 +2070,7 @@
           db.from("customers").select("id,name,customer_type").eq("customer_type","comercio").order("name"),
           db.from("orders").select("id,order_number,customer_id,customer_name,purchase_date,created_at,total,payment_method,status").eq("payment_method","contrafactura").eq("status","pedido_entregado").not("customer_id","is",null).order("purchase_date",{ascending:true}),
           db.from("customer_receipt_allocations").select("order_id,amount"),
-          db.from("financial_accounts").select("id,name,institution,account_type,active").eq("active",true).order("name")
+          db.from("financial_accounts").select("id,name,institution,account_type,active").eq("active",true).neq("account_type","clearing").order("name")
         ]);
         if(customersResult.error)throw customersResult.error;
         if(ordersResult.error)throw ordersResult.error;
