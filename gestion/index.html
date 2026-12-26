@@ -1095,6 +1095,10 @@
       $("manualOrderForm").reset();manualCart=[];
       renderManualCart();
     }
+    function isBlueCheeseProduct(product) {
+      const name=normalizeManualProductSearch(product?.name||"");
+      return product?.sku==="quesos-porcion_azul_monto" || name.includes("queso azul");
+    }
     function renderManualProductControls() {
       const target=$("manualProductControls");
       target.innerHTML="";
@@ -1102,7 +1106,7 @@
       if(!p)return;
       const cfg=p.selection_config||{};
       const selectors=Array.isArray(cfg.selectors)?cfg.selectors:[];
-      const isBlueCheese=p.sku==="quesos-porcion_azul_monto";
+      const isBlueCheese=isBlueCheeseProduct(p);
       if(isBlueCheese) {
         target.innerHTML=`
           <div style="display:block!important;visibility:visible!important;width:100%;margin:10px 0">
@@ -1177,17 +1181,18 @@
       const p=productsCache.find(x=>x.id===$("manualProductSelect").value);
       if(!p)throw new Error("Seleccioná un producto.");
       const cfg=p.selection_config||{},selectors=Array.isArray(cfg.selectors)?cfg.selectors:[];
+      const isBlueCheese=isBlueCheeseProduct(p);
       let quantity=1,unitPrice=null,lineTotal=null,unitLabel=productUnitLabel(p),details={};
-      if(p.sale_mode==="unit" && p.sku!=="quesos-porcion_azul_monto") {
+      if(p.sale_mode==="unit" && !isBlueCheese) {
         quantity=Number($("manualProductQty")?.value||0);
         if(!Number.isInteger(quantity)||quantity<1)throw new Error("La cantidad debe ser un número entero de al menos 1 unidad.");
         unitPrice=Number(p.sale_price ?? p.price);lineTotal=quantity*unitPrice;
-      } else if(p.sale_mode==="sliced" && p.sku!=="quesos-porcion_azul_monto") {
+      } else if(p.sale_mode==="sliced" && !isBlueCheese) {
         const grams=Number($("manualProductSelector0")?.value||$("manualProductQty")?.value||0);
         if(!grams)throw new Error("Seleccioná la cantidad en gramos.");
         quantity=grams;unitLabel="g";unitPrice=Number(p.sale_price_per_100g ?? p.price_per_100g);lineTotal=grams/100*unitPrice;
         details={grams};
-      } else if(p.sku==="quesos-porcion_azul_monto" || p.sale_mode==="portion") {
+      } else if(isBlueCheese || p.sale_mode==="portion") {
         const amount=Number($("manualProductSelector0")?.value||0);
         const grams=Number($("manualProductSelector1")?.value||0);
         const fraction=$("manualProductSelector2")?.value||"";
