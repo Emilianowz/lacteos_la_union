@@ -47,6 +47,7 @@
     .nav button.active{background:#164d7b;color:#fff}
     .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
     .stat{background:#f3f7fa;border-radius:12px;padding:14px}.stat strong{display:block;font-size:25px;color:#123b63}.stat span{font-size:12px;color:#657789}
+    .receivable-order{align-items:flex-start}.receivable-order .item-main{display:flex;align-items:flex-start;gap:10px}.receivable-order input[type="checkbox"]{width:18px;height:18px;margin:2px 0 0;flex:0 0 auto}.receivable-order .allocation-amount{width:100%;max-width:100%;padding:9px;font-size:14px}.receivable-order .allocation-side{text-align:right;flex:0 0 128px;min-width:0}.receivable-order .allocation-side small{display:block;color:#657789;font-size:11px;margin:0 0 5px}.receivable-summary{background:#f3f7fa;border-radius:11px;padding:13px;margin:12px 0}.receivable-summary strong{font-size:18px}.receivable-customer-button{background:#164d7b;color:white;padding:9px 12px;font-size:12px;white-space:nowrap}.receivable-form{margin-top:16px;padding-top:14px;border-top:1px solid #e3eaf0}
     .list{display:grid;gap:9px;margin-top:13px}
     .item{padding:12px;border:1px solid #e5ebf0;border-radius:11px;display:flex;justify-content:space-between;gap:12px;align-items:center}
     .item strong{display:block;font-size:14px}.item small{display:block;color:#6b7c8b;margin-top:4px;font-size:12px}
@@ -196,7 +197,7 @@
         <div class="admin-shortcuts" aria-label="Módulos de administración">
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">📊</span><span class="shortcut-copy"><strong>Resumen financiero</strong><small>Vista general de ingresos, egresos y saldos.</small><span class="shortcut-status">En preparación</span></span></button>
           <button type="button" data-admin-action="cash-bank"><span class="shortcut-icon" aria-hidden="true">🏦</span><span class="shortcut-copy"><strong>Caja y Bancos</strong><small>Cuentas, saldos, aportes y garantías.</small><span class="shortcut-status">Disponible</span></span></button>
-          <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">💰</span><span class="shortcut-copy"><strong>Cobros</strong><small>Seguimiento de saldos y cuentas por cobrar.</small><span class="shortcut-status">En preparación</span></span></button>
+          <button type="button" data-admin-action="receivables"><span class="shortcut-icon" aria-hidden="true">💰</span><span class="shortcut-copy"><strong>Cobros</strong><small>Seguimiento de saldos y cuentas por cobrar.</small><span class="shortcut-status">Disponible en vista previa</span></span></button>
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">🧾</span><span class="shortcut-copy"><strong>Pagos</strong><small>Vencimientos y cuentas pendientes con proveedores.</small><span class="shortcut-status">En preparación</span></span></button>
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">📉</span><span class="shortcut-copy"><strong>Gastos</strong><small>Registro y clasificación de gastos del negocio.</small><span class="shortcut-status">En preparación</span></span></button>
           <button type="button" disabled><span class="shortcut-icon" aria-hidden="true">📈</span><span class="shortcut-copy"><strong>Rentabilidad</strong><small>Costos, márgenes y resultado del negocio.</small><span class="shortcut-status">En preparación</span></span></button>
@@ -212,6 +213,34 @@
         <div id="financialGuaranteesList" class="list"><p class="muted">Cargando garantías…</p></div>
         <h3 style="margin:22px 0 8px">Movimientos registrados</h3>
         <div id="financialTransactionsList" class="list"><p class="muted">Cargando movimientos…</p></div>
+      </section>
+      <section id="receivablesTab" class="panel hidden">
+        <div class="row"><div><h2>Cobros</h2><p class="sub" style="margin:4px 0 0">Cuentas por cobrar de comercios con pedidos entregados a contrafactura.</p></div><button id="backToAdministrationFromReceivables" type="button" class="secondary edit-button">← Administración</button></div>
+        <div id="receivablesMessage" class="message hidden" role="status"></div>
+        <label for="receivablesSearch">Buscar comercio</label>
+        <input id="receivablesSearch" type="search" placeholder="Nombre del comercio">
+        <div id="receivablesCustomersList" class="list"><p class="muted">Cargando cuentas por cobrar…</p></div>
+        <section id="receivableDetail" class="hidden">
+          <div class="receivable-summary">
+            <strong id="receivableCustomerName"></strong>
+            <div class="muted" id="receivableCustomerBalance"></div>
+          </div>
+          <form id="customerReceiptForm" class="receivable-form">
+            <h3>Registrar cobro</h3>
+            <p class="field-help">Seleccioná manualmente los pedidos y el importe que se aplica a cada uno. Podés registrar pagos parciales; no se permiten importes sin imputar.</p>
+            <div class="manual-row">
+              <div><label for="receiptDate">Fecha del cobro</label><input id="receiptDate" type="date" required></div>
+              <div><label for="receiptMethod">Medio de pago</label><select id="receiptMethod" required><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia bancaria</option><option value="otros">Otros</option></select></div>
+              <div class="wide"><label for="receiptAccount">Cuenta de destino</label><select id="receiptAccount" required><option value="">Seleccioná una cuenta…</option></select></div>
+            </div>
+            <h3 style="margin:18px 0 8px">Pedidos pendientes</h3>
+            <div id="receivableOrdersList" class="list"></div>
+            <div class="receivable-summary"><span class="muted">Total a registrar</span><br><strong id="receiptSelectedTotal">$ 0,00</strong></div>
+            <label for="receiptNotes">Observaciones (opcional)</label>
+            <textarea id="receiptNotes" rows="2" maxlength="1000" placeholder="Referencia o detalle del cobro"></textarea>
+            <div class="form-actions"><button id="saveCustomerReceipt" type="submit">Guardar cobro</button><button id="cancelCustomerReceipt" class="secondary" type="button">Cerrar detalle</button></div>
+          </form>
+        </section>
       </section>
       <button id="backToMainMenu" type="button" class="secondary menu-back hidden">← Menú principal</button>
       <nav class="nav hidden" id="sectionNav" aria-label="Secciones">
@@ -1945,6 +1974,156 @@
         button.disabled=false; button.textContent="Guardar estado";
       }
     }
+    let receivableCustomersCache=[];
+    let receivableOrdersCache=[];
+    let receivableAccountsCache=[];
+    let selectedReceivableCustomerId=null;
+    function receivableMoney(value){return money(Number(value)||0);}
+    function receivableOrderBalances(){
+      const paidByOrder=new Map();
+      (receivableAllocationsCache||[]).forEach(a=>paidByOrder.set(a.order_id,(paidByOrder.get(a.order_id)||0)+Number(a.amount||0)));
+      return receivableOrdersCache.map(order=>{
+        const paid=Number((paidByOrder.get(order.id)||0).toFixed(2));
+        const total=Number(order.total||0);
+        return {...order,paid,remaining:Number(Math.max(total-paid,0).toFixed(2))};
+      }).filter(order=>order.remaining>0);
+    }
+    let receivableAllocationsCache=[];
+    function renderReceivableCustomers(){
+      const target=$("receivablesCustomersList");
+      const query=normalizeName($("receivablesSearch").value||"");
+      const balances=receivableOrderBalances();
+      const byCustomer=new Map();
+      balances.forEach(order=>{
+        if(!byCustomer.has(order.customer_id))byCustomer.set(order.customer_id,{orders:[],balance:0});
+        const entry=byCustomer.get(order.customer_id);entry.orders.push(order);entry.balance+=order.remaining;
+      });
+      const customers=receivableCustomersCache.filter(customer=>{
+        const data=byCustomer.get(customer.id);
+        return data && (!query||normalizeName(customer.name).includes(query));
+      }).sort((a,b)=>a.name.localeCompare(b.name,"es"));
+      target.innerHTML="";
+      if(!customers.length){target.innerHTML='<p class="muted">No hay comercios con pedidos entregados a contrafactura pendientes de cobro.</p>';return;}
+      customers.forEach(customer=>{
+        const data=byCustomer.get(customer.id);
+        const row=document.createElement("div");row.className="item";
+        const left=document.createElement("div");left.className="item-main";
+        const name=document.createElement("strong");name.textContent=customer.name;
+        const detail=document.createElement("small");detail.textContent=data.orders.length+" pedido(s) pendiente(s)";
+        left.append(name,detail);
+        const right=document.createElement("div");right.style.textAlign="right";
+        const amount=document.createElement("strong");amount.textContent=receivableMoney(data.balance);
+        const button=document.createElement("button");button.type="button";button.className="receivable-customer-button";button.textContent="Ver pedidos";button.dataset.receivableCustomer=customer.id;
+        right.append(amount,button);row.append(left,right);target.append(row);
+      });
+    }
+    function renderReceivableDetail(){
+      const customer=receivableCustomersCache.find(c=>c.id===selectedReceivableCustomerId);
+      const target=$("receivableOrdersList");
+      if(!customer){$("receivableDetail").classList.add("hidden");return;}
+      const orders=receivableOrderBalances().filter(o=>o.customer_id===customer.id).sort((a,b)=>(a.purchase_date||a.created_at||"").localeCompare(b.purchase_date||b.created_at||"")||Number(a.order_number)-Number(b.order_number));
+      $("receivableDetail").classList.toggle("hidden",!orders.length);
+      if(!orders.length){selectedReceivableCustomerId=null;return;}
+      $("receivableCustomerName").textContent=customer.name;
+      $("receivableCustomerBalance").textContent="Saldo pendiente total: "+receivableMoney(orders.reduce((sum,o)=>sum+o.remaining,0));
+      $("receiptDate").value=localDateInput(new Date());
+      $("receiptAccount").innerHTML='<option value="">Seleccioná una cuenta…</option>';
+      receivableAccountsCache.forEach(account=>{
+        const option=document.createElement("option");option.value=account.id;option.textContent=account.name+" · "+(account.institution||account.account_type);
+        $("receiptAccount").append(option);
+      });
+      target.innerHTML="";
+      orders.forEach(order=>{
+        const row=document.createElement("div");row.className="item receivable-order";row.dataset.orderId=order.id;row.dataset.remaining=String(order.remaining);
+        const left=document.createElement("div");left.className="item-main";
+        const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.dataset.receivableSelect="true";
+        const copy=document.createElement("div");
+        const title=document.createElement("strong");title.textContent="Pedido N.º "+order.order_number;
+        const detail=document.createElement("small");detail.textContent="Fecha: "+new Date((order.purchase_date||order.created_at).slice(0,10)+"T12:00:00").toLocaleDateString("es-AR")+" · Total: "+receivableMoney(order.total)+" · Abonado: "+receivableMoney(order.paid);
+        copy.append(title,detail);left.append(checkbox,copy);
+        const side=document.createElement("div");side.className="allocation-side";
+        const balance=document.createElement("strong");balance.textContent=receivableMoney(order.remaining);
+        const amountLabel=document.createElement("small");amountLabel.textContent="Imputar";
+        const amount=document.createElement("input");amount.className="allocation-amount";amount.type="number";amount.min="0.01";amount.max=String(order.remaining);amount.step="0.01";amount.value=order.remaining.toFixed(2);amount.disabled=true;amount.dataset.receivableAmount="true";
+        side.append(balance,amountLabel,amount);row.append(left,side);target.append(row);
+      });
+      calculateSelectedReceiptTotal();
+    }
+    function calculateSelectedReceiptTotal(){
+      let total=0;
+      document.querySelectorAll("#receivableOrdersList .receivable-order").forEach(row=>{
+        const checkbox=row.querySelector("[data-receivable-select]");
+        const input=row.querySelector("[data-receivable-amount]");
+        const selected=checkbox.checked;
+        input.disabled=!selected;
+        if(selected)total+=Number(input.value)||0;
+      });
+      $("receiptSelectedTotal").textContent=receivableMoney(total);
+    }
+    async function loadReceivables(){
+      if(!isAdmin())return;
+      $("receivablesMessage").classList.add("hidden");
+      $("receivablesCustomersList").innerHTML='<p class="muted">Cargando cuentas por cobrar…</p>';
+      $("receivableDetail").classList.add("hidden");selectedReceivableCustomerId=null;
+      try{
+        const [customersResult,ordersResult,allocationsResult,accountsResult]=await Promise.all([
+          db.from("customers").select("id,name,customer_type").eq("customer_type","comercio").order("name"),
+          db.from("orders").select("id,order_number,customer_id,customer_name,purchase_date,created_at,total,payment_method,status").eq("payment_method","contrafactura").eq("status","pedido_entregado").not("customer_id","is",null).order("purchase_date",{ascending:true}),
+          db.from("customer_receipt_allocations").select("order_id,amount"),
+          db.from("financial_accounts").select("id,name,institution,account_type,active").eq("active",true).neq("account_type","clearing").order("name")
+        ]);
+        if(customersResult.error)throw customersResult.error;
+        if(ordersResult.error)throw ordersResult.error;
+        if(allocationsResult.error)throw allocationsResult.error;
+        if(accountsResult.error)throw accountsResult.error;
+        receivableCustomersCache=customersResult.data||[];
+        receivableOrdersCache=ordersResult.data||[];
+        receivableAllocationsCache=allocationsResult.data||[];
+        receivableAccountsCache=accountsResult.data||[];
+        renderReceivableCustomers();
+      }catch(error){
+        $("receivablesCustomersList").innerHTML="";
+        showMessage($("receivablesMessage"),"No se pudieron cargar las cuentas por cobrar: "+(error.message||"Error desconocido"),"error");
+      }
+    }
+    async function saveCustomerReceipt(event){
+      event.preventDefault();
+      if(!isAdmin()||!selectedReceivableCustomerId)return;
+      const allocations=[];
+      let invalid=false;
+      document.querySelectorAll("#receivableOrdersList .receivable-order").forEach(row=>{
+        const checkbox=row.querySelector("[data-receivable-select]");
+        if(!checkbox.checked)return;
+        const amount=Number(row.querySelector("[data-receivable-amount]").value);
+        const remaining=Number(row.dataset.remaining);
+        if(!Number.isFinite(amount)||amount<=0||amount>remaining)invalid=true;
+        else allocations.push({order_id:row.dataset.orderId,amount:Number(amount.toFixed(2))});
+      });
+      if(invalid){showMessage($("receivablesMessage"),"Revisá los importes: cada imputación debe ser mayor que cero y no superar el saldo del pedido.", "error");return;}
+      if(!allocations.length){showMessage($("receivablesMessage"),"Seleccioná al menos un pedido e indicá cuánto se cobra de cada uno.","error");return;}
+      const amount=Number(allocations.reduce((sum,a)=>sum+a.amount,0).toFixed(2));
+      const button=$("saveCustomerReceipt");button.disabled=true;button.textContent="Guardando…";
+      try{
+        const {data,error}=await db.rpc("register_customer_receipt",{
+          p_customer_id:selectedReceivableCustomerId,
+          p_occurred_on:$("receiptDate").value,
+          p_amount:amount,
+          p_payment_method:$("receiptMethod").value,
+          p_account_id:$("receiptAccount").value,
+          p_allocations:allocations,
+          p_notes:$("receiptNotes").value.trim()
+        });
+        if(error)throw error;
+        if(!data)throw new Error("La base de datos no confirmó el registro del cobro.");
+        $("receiptNotes").value="";
+        $("receiptMethod").value="efectivo";
+        showMessage($("receivablesMessage"),"Cobro registrado e imputado correctamente.","ok");
+        await loadReceivables();
+        await loadFinancialOverview();
+      }catch(error){
+        showMessage($("receivablesMessage"),"No se pudo registrar el cobro: "+(error.message||"Error desconocido"),"error");
+      }finally{button.disabled=false;button.textContent="Guardar cobro";}
+    }
     function financialItem(title, detail, amountText, statusText) {
       const el=document.createElement("div");el.className="item";
       const left=document.createElement("div");left.className="item-main";
@@ -2025,7 +2204,7 @@
       $("printRouteButton").classList.toggle("hidden",!admin);
       $("routePanel").classList.add("hidden");
       $("manualExistingCustomerTypeWrap").classList.add("hidden");
-      $("mainMenu").classList.remove("hidden");$("administrationMenu").classList.add("hidden");$("financialTab").classList.add("hidden");
+      $("mainMenu").classList.remove("hidden");$("administrationMenu").classList.add("hidden");$("financialTab").classList.add("hidden");$("receivablesTab").classList.add("hidden");
       $("sectionNav").classList.add("hidden");$("backToMainMenu").classList.add("hidden");
       ["dashboard","orders","purchases","products","customers","users"].forEach(t=>$(t+"Tab").classList.add("hidden"));
       await loadData();
@@ -2168,13 +2347,31 @@
       const first=document.querySelector('[data-tab][data-group="'+group+'"]:not(.hidden)');if(first)first.click();
     }
     $("backToAdministration").addEventListener("click",()=>{$("financialTab").classList.add("hidden");$("administrationMenu").classList.remove("hidden");});
+    $("backToAdministrationFromReceivables").addEventListener("click",()=>{$("receivablesTab").classList.add("hidden");$("administrationMenu").classList.remove("hidden");});
+    document.querySelector('[data-admin-action="receivables"]').addEventListener("click",()=>{
+      if(!isAdmin())return;
+      $("administrationMenu").classList.add("hidden");$("receivablesTab").classList.remove("hidden");loadReceivables();
+    });
+    $("receivablesSearch").addEventListener("input",renderReceivableCustomers);
+    $("receivablesCustomersList").addEventListener("click",event=>{
+      const button=event.target.closest("[data-receivable-customer]");
+      if(!button)return;
+      selectedReceivableCustomerId=button.dataset.receivableCustomer;
+      renderReceivableDetail();
+    });
+    $("receivableOrdersList").addEventListener("change",event=>{
+      if(event.target.matches("[data-receivable-select],[data-receivable-amount]"))calculateSelectedReceiptTotal();
+    });
+    $("customerReceiptForm").addEventListener("submit",saveCustomerReceipt);
+    $("cancelCustomerReceipt").addEventListener("click",()=>{$("receivableDetail").classList.add("hidden");selectedReceivableCustomerId=null;});
+
     document.querySelector('[data-admin-action="cash-bank"]').addEventListener("click",()=>{
       if(!isAdmin()) return;
       $("administrationMenu").classList.add("hidden");$("financialTab").classList.remove("hidden");loadFinancialOverview();
     });
     document.querySelectorAll("[data-main-menu]").forEach(btn=>btn.addEventListener("click",()=>{
       const group=btn.dataset.mainMenu;
-      if(group==="administration"){$("mainMenu").classList.add("hidden");$("sectionNav").classList.add("hidden");$("backToMainMenu").classList.add("hidden");$("administrationMenu").classList.remove("hidden");}
+      if(group==="administration"){$("mainMenu").classList.add("hidden");$("sectionNav").classList.add("hidden");$("backToMainMenu").classList.add("hidden");$("financialTab").classList.add("hidden");$("receivablesTab").classList.add("hidden");$("administrationMenu").classList.remove("hidden");}
       else openSectionGroup(group);
     }));
     document.querySelectorAll("[data-back-menu],#backToMainMenu").forEach(btn=>btn.addEventListener("click",()=>{
